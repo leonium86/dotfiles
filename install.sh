@@ -3,25 +3,28 @@
 # Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
 # =============================================================================
 # Usage:
-#   ./install.sh              # Full install (packages + font + symlinks + shell)
-#   ./install.sh --links-only # Only symlink configs (skip packages, font, chsh)
-#   ./install.sh --no-shell   # Install everything, skip changing default shell
-#   ./install.sh --dry-run    # Preview actions without making changes
+#   ./install.sh                # Full install (packages + font + symlinks + shell)
+#   ./install.sh --with-thinkpad # Also install ThinkPad battery/BD-PROCHOT/rclone units
+#   ./install.sh --links-only   # Only symlink configs (skip packages, font, chsh)
+#   ./install.sh --no-packages  # Skip package manager installs
+#   ./install.sh --no-font      # Skip Nerd Font download
+#   ./install.sh --no-shell     # Skip changing default login shell
+#   ./install.sh --dry-run      # Preview actions without making changes
 #
-# One-liner after pushing to GitHub (replace <USER>/<REPO>):
-#   REPO_URL="https://github.com/<USER>/<REPO>.git" bash -c "$(curl -fsSL https://raw.githubusercontent.com/<USER>/<REPO>/main/install.sh)"
+# One-liner after pushing to GitHub:
+#   git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh
 # =============================================================================
 
 set -euo pipefail
 
-# Default repo URL when invoked directly via `curl ... | bash` outside a clone
-REPO_URL="${REPO_URL:-}"
+REPO_URL="${REPO_URL:-https://github.com/leonium86/dotfiles.git}"
 DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 
 DO_PACKAGES=true
 DO_FONT=true
 DO_LINKS=true
 DO_SHELL=true
+DO_THINKPAD=false
 DRY_RUN=false
 
 for arg in "$@"; do
@@ -31,12 +34,13 @@ for arg in "$@"; do
             DO_FONT=false
             DO_SHELL=false
             ;;
-        --no-packages) DO_PACKAGES=false ;;
-        --no-font)     DO_FONT=false ;;
-        --no-shell)    DO_SHELL=false ;;
-        --dry-run)     DRY_RUN=true ;;
+        --no-packages)   DO_PACKAGES=false ;;
+        --no-font)       DO_FONT=false ;;
+        --no-shell)      DO_SHELL=false ;;
+        --with-thinkpad) DO_THINKPAD=true ;;
+        --dry-run)       DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,14p' "$0"
+            sed -n '2,16p' "$0"
             exit 0
             ;;
         *)
@@ -59,7 +63,6 @@ run() {
 
 has() { command -v "$1" >/dev/null 2>&1; }
 
-# Ensure ~/.local/bin is in PATH during installation
 export PATH="$HOME/.local/bin:$PATH"
 
 # -----------------------------------------------------------------------------
@@ -75,12 +78,9 @@ if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/kitty/kitty.conf" ]; then
 elif [ -d "$DOTFILES_DIR/.git" ]; then
     log "Updating existing dotfiles in $DOTFILES_DIR..."
     run git -C "$DOTFILES_DIR" pull --ff-only
-elif [ -n "$REPO_URL" ]; then
+else
     log "Cloning $REPO_URL into $DOTFILES_DIR..."
     run git clone "$REPO_URL" "$DOTFILES_DIR"
-else
-    echo "Error: Could not find dotfiles. Run from inside the repo or set REPO_URL." >&2
-    exit 1
 fi
 
 # -----------------------------------------------------------------------------
@@ -93,7 +93,7 @@ install_packages() {
     elif has apt-get; then pm="apt"
     elif has zypper;  then pm="zypper"
     else
-        warn "Unsupported package manager. Install kitty, fish, git, curl, unzip, fontconfig, bat, fastfetch, fzf, eza, zoxide, starship manually."
+        warn "Unsupported package manager. Install kitty, fish, git, curl, unzip, fontconfig, bat, btop, fastfetch, fzf, eza, zoxide, starship manually."
         return
     fi
 
@@ -101,26 +101,23 @@ install_packages() {
 
     case "$pm" in
         dnf)
-            run sudo dnf install -y kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide || true
+            run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide || true
             ;;
         pacman)
-            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide starship
+            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship
             ;;
         apt)
             run sudo apt-get update
-            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat fzf || true
-            # Ubuntu 24.04+ / newer Debian have eza, zoxide, fastfetch; ignore missing ones and fall back below
+            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf || true
             run sudo apt-get install -y eza zoxide fastfetch 2>/dev/null || true
             ;;
         zypper)
-            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide || true
+            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide || true
             ;;
     esac
 
-    # Ensure ~/.local/bin exists for fallback installers
     run mkdir -p "$HOME/.local/bin"
 
-    # Install Starship if not provided by distro package manager (Fedora/Debian/etc.)
     if ! has starship; then
         log "Installing starship into ~/.local/bin..."
         if $DRY_RUN; then
@@ -130,7 +127,6 @@ install_packages() {
         fi
     fi
 
-    # Install zoxide fallback if missing (e.g. older Debian/Ubuntu)
     if ! has zoxide; then
         log "Installing zoxide into ~/.local/bin..."
         if $DRY_RUN; then
@@ -197,10 +193,13 @@ link_file() {
 }
 
 link_configs() {
-    link_file "$DOTFILES_DIR/kitty/kitty.conf"       "$HOME/.config/kitty/kitty.conf"
-    link_file "$DOTFILES_DIR/fish/config.fish"       "$HOME/.config/fish/config.fish"
-    link_file "$DOTFILES_DIR/starship/starship.toml" "$HOME/.config/starship.toml"
-    link_file "$DOTFILES_DIR/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+    link_file "$DOTFILES_DIR/kitty/kitty.conf"             "$HOME/.config/kitty/kitty.conf"
+    link_file "$DOTFILES_DIR/fish/config.fish"             "$HOME/.config/fish/config.fish"
+    link_file "$DOTFILES_DIR/starship/starship.toml"       "$HOME/.config/starship.toml"
+    link_file "$DOTFILES_DIR/fastfetch/config.jsonc"       "$HOME/.config/fastfetch/config.jsonc"
+    link_file "$DOTFILES_DIR/bat/config"                   "$HOME/.config/bat/config"
+    link_file "$DOTFILES_DIR/btop/btop.conf"               "$HOME/.config/btop/btop.conf"
+    link_file "$DOTFILES_DIR/btop/themes/pine-teal.theme"  "$HOME/.config/btop/themes/pine-teal.theme"
 }
 
 # -----------------------------------------------------------------------------
@@ -239,5 +238,13 @@ $DO_PACKAGES && install_packages
 $DO_FONT     && install_font
 $DO_LINKS    && link_configs
 $DO_SHELL    && set_default_shell
+
+if $DO_THINKPAD; then
+    if $DRY_RUN; then
+        echo "  [dry-run] $DOTFILES_DIR/thinkpad/setup-thinkpad.sh"
+    else
+        "$DOTFILES_DIR/thinkpad/setup-thinkpad.sh"
+    fi
+fi
 
 log "Done! Restart Kitty (or run 'exec fish') to see your setup."

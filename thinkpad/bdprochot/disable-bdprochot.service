@@ -1,0 +1,11 @@
+[Unit]
+Description=Disable BD PROCHOT on Boot
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bdprochot off
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

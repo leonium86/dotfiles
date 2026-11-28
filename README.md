@@ -1,30 +1,38 @@
 # Dotfiles — Deep Pine & Luminous Teal
 
-Portable setup for **Kitty + Fish + Starship + Fastfetch + JetBrainsMono Nerd Font** across Linux distros (Fedora, Arch, Ubuntu/Debian, openSUSE).
+Portable setup for **Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font** across Linux distros (Fedora, Arch, Ubuntu/Debian, openSUSE), plus optional ThinkPad hardware/service scripts.
 
 ## One-Line Install (on any fresh Linux distro)
 
-Replace `<YOUR_GITHUB_USER>` and `<REPO>` with your GitHub details after pushing:
-
 ```bash
-git clone https://github.com/<YOUR_GITHUB_USER>/<REPO>.git ~/dotfiles && ~/dotfiles/install.sh
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh
 ```
 
-Or via `curl`:
+Or via `curl` (before `git` is installed):
 
 ```bash
-REPO_URL="https://github.com/<YOUR_GITHUB_USER>/<REPO>.git" bash -c "$(curl -fsSL https://raw.githubusercontent.com/<YOUR_GITHUB_USER>/<REPO>/main/install.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/leonium86/dotfiles/main/install.sh)"
+```
+
+On this ThinkPad (also restores battery monitor, BD PROCHOT fix, backlight rule, and `rclone-gdrive.service`):
+
+```bash
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-thinkpad
 ```
 
 ### Installer Flags
+- `./install.sh --with-thinkpad` — Also install scripts/services in `thinkpad/`
 - `./install.sh --links-only` — Only symlink the configs (skip packages, font, and `chsh`)
 - `./install.sh --no-packages` — Skip package manager installs
 - `./install.sh --no-font` — Skip Nerd Font download
 - `./install.sh --no-shell` — Skip changing default login shell to `fish`
-- `./install.sh --dry-run` — Preview what would run without modifying anything
+- `./install.sh --dry-run` — Preview actions without modifying anything
 
 ## Included Configs (with inline toggle comments)
 - `kitty/kitty.conf` — Terminal theme, transparency/blur, cursor trail, powerline tab bar
 - `fish/config.fish` — Colors, `fzf` theme, `eza`/`bat` aliases, `zoxide`/`starship`/`fastfetch` hooks
 - `starship/starship.toml` — Prompt symbols, git status, language indicators
 - `fastfetch/config.jsonc` — Compact greeting card + battery health module
+- `bat/config` — ANSI palette theme matching Kitty + italic text
+- `btop/` — `btop.conf` + custom `pine-teal.theme`
+- `thinkpad/` — Optional `bdprochot` MSR fix, `check-external-battery` monitor, `rclone-gdrive.service` unit (without secrets), and backlight udev rule

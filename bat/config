@@ -1,0 +1,15 @@
+# ╔═════════════════════════════════════════════════════════════════╗
+# ║                      BAT CONFIGURATION                          ║
+# ║             Theme: Deep Pine & Luminous Teal (Rice)             ║
+# ╚═════════════════════════════════════════════════════════════════╝
+# Uses Kitty's ANSI palette ("ansi") so colors stay consistent with your terminal.
+# Toggle: run `bat --list-themes` to pick another theme (e.g. "TwoDark", "Nord").
+--theme="ansi"
+
+# Enable italic comments/keywords (supported by JetBrainsMono Nerd Font in Kitty)
+--italic-text=always
+
+# Optional extras (uncomment to enable):
+# Show line numbers, git changes, and file header by default (note: fish aliases `cat` with `--style=plain`)
+# --style="numbers,changes,header"
+# --paging=auto

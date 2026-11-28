@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""
+Utility to check and toggle BD PROCHOT (Bi-Directional Processor Hot) on Intel CPUs.
+MSR: IA32_POWER_CTL (0x1FC)
+  - Bit 0:  BD PROCHOT enable (1 = enabled / throttling allowed, 0 = disabled)
+  - Bit 23: BD PROCHOT lock   (1 = locked by BIOS, 0 = unlocked)
+"""
+
+import sys
+import os
+import glob
+import struct
+import argparse
+
+MSR_POWER_CTL = 0x1FC
+BIT_BD_PROCHOT = 1 << 0
+BIT_BD_PROCHOT_LOCK = 1 << 23
+
+def check_root():
+    if os.geteuid() != 0:
+        print("Error: Root privileges required to access CPU MSR registers.", file=sys.stderr)
+        print("Please run this command with sudo:", file=sys.stderr)
+        print(f"  sudo {sys.argv[0]} {' '.join(sys.argv[1:])}", file=sys.stderr)
+        sys.exit(1)
+
+def get_cpu_msr_paths():
+    paths = sorted(glob.glob('/dev/cpu/[0-9]*/msr'), key=lambda p: int(os.path.basename(os.path.dirname(p))))
+    if not paths:
+        # Attempt to load msr module
+        os.system('modprobe msr 2>/dev/null')
+        paths = sorted(glob.glob('/dev/cpu/[0-9]*/msr'), key=lambda p: int(os.path.basename(os.path.dirname(p))))
+    if not paths:
+        print("Error: /dev/cpu/*/msr not found. Make sure the 'msr' kernel module is loaded.", file=sys.stderr)
+        sys.exit(1)
+    return paths
+
+def read_msr(msr_path, register):
+    with open(msr_path, 'rb', buffering=0) as f:
+        f.seek(register)
+        data = f.read(8)
+        if len(data) != 8:
+            raise IOError(f"Could not read 8 bytes from {msr_path} at register 0x{register:X}")
+        return struct.unpack('<Q', data)[0]
+
+def write_msr(msr_path, register, value):
+    with open(msr_path, 'wb', buffering=0) as f:
+        f.seek(register)
+        f.write(struct.pack('<Q', value))
+
+def get_cpu_id(msr_path):
+    return os.path.basename(os.path.dirname(msr_path))
+
+def show_status(paths):
+    print("=== BD PROCHOT Status ===")
+    for path in paths:
+        cpu = get_cpu_id(path)
+        val = read_msr(path, MSR_POWER_CTL)
+        bd_enabled = bool(val & BIT_BD_PROCHOT)
+        locked = bool(val & BIT_BD_PROCHOT_LOCK)
+        status_str = "ENABLED  (Throttling active if triggered)" if bd_enabled else "DISABLED (External throttling ignored)"
+        lock_str = "LOCKED by BIOS" if locked else "Unlocked (modifiable)"
+        print(f"CPU {cpu:>2}: 0x{val:016X} -> BD PROCHOT: {status_str} | {lock_str}")
+
+def set_bd_prochot(paths, enable: bool):
+    target_state = "ENABLED" if enable else "DISABLED"
+    print(f"Setting BD PROCHOT to {target_state} across all CPU cores...")
+    
+    for path in paths:
+        cpu = get_cpu_id(path)
+        val = read_msr(path, MSR_POWER_CTL)
+        locked = bool(val & BIT_BD_PROCHOT_LOCK)
+        
+        if locked:
+            print(f"CPU {cpu:>2}: Cannot change BD PROCHOT - register is locked by BIOS (Bit 23 is set)!", file=sys.stderr)
+            continue
+            
+        if enable:
+            new_val = val | BIT_BD_PROCHOT
+        else:
+            new_val = val & ~BIT_BD_PROCHOT
+            
+        write_msr(path, MSR_POWER_CTL, new_val)
+        
+        # Verify
+        check_val = read_msr(path, MSR_POWER_CTL)
+        now_enabled = bool(check_val & BIT_BD_PROCHOT)
+        status = "ENABLED" if now_enabled else "DISABLED"
+        print(f"CPU {cpu:>2}: 0x{val:016X} -> 0x{check_val:016X} [BD PROCHOT {status}]")
+
+def main():
+    parser = argparse.ArgumentParser(description="Read or toggle BD PROCHOT on Intel CPUs.")
+    parser.add_argument("action", choices=["status", "off", "disable", "on", "enable"],
+                        nargs="?", default="status",
+                        help="Action to perform: 'status' (default), 'off' / 'disable', or 'on' / 'enable'")
+    args = parser.parse_args()
+
+    check_root()
+    paths = get_cpu_msr_paths()
+
+    if args.action in ["status"]:
+        show_status(paths)
+    elif args.action in ["off", "disable"]:
+        set_bd_prochot(paths, enable=False)
+    elif args.action in ["on", "enable"]:
+        set_bd_prochot(paths, enable=True)
+
+if __name__ == "__main__":
+    main()
