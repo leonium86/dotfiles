@@ -4,7 +4,7 @@
 # =============================================================================
 # Usage:
 #   ./install.sh                # Full install (packages + font + symlinks + shell)
-#   ./install.sh --with-thinkpad # Also install ThinkPad battery/BD-PROCHOT/rclone units
+#   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/rclone units
 #   ./install.sh --links-only   # Only symlink configs (skip packages, font, chsh)
 #   ./install.sh --no-packages  # Skip package manager installs
 #   ./install.sh --no-font      # Skip Nerd Font download
@@ -24,7 +24,7 @@ DO_PACKAGES=true
 DO_FONT=true
 DO_LINKS=true
 DO_SHELL=true
-DO_THINKPAD=false
+DO_X270=false
 DRY_RUN=false
 
 for arg in "$@"; do
@@ -34,11 +34,11 @@ for arg in "$@"; do
             DO_FONT=false
             DO_SHELL=false
             ;;
-        --no-packages)   DO_PACKAGES=false ;;
-        --no-font)       DO_FONT=false ;;
-        --no-shell)      DO_SHELL=false ;;
-        --with-thinkpad) DO_THINKPAD=true ;;
-        --dry-run)       DRY_RUN=true ;;
+        --no-packages) DO_PACKAGES=false ;;
+        --no-font)     DO_FONT=false ;;
+        --no-shell)    DO_SHELL=false ;;
+        --with-x270)   DO_X270=true ;;
+        --dry-run)     DRY_RUN=true ;;
         -h|--help)
             sed -n '2,16p' "$0"
             exit 0
@@ -239,11 +239,11 @@ $DO_FONT     && install_font
 $DO_LINKS    && link_configs
 $DO_SHELL    && set_default_shell
 
-if $DO_THINKPAD; then
+if $DO_X270; then
     if $DRY_RUN; then
-        echo "  [dry-run] $DOTFILES_DIR/thinkpad/setup-thinkpad.sh"
+        echo "  [dry-run] $DOTFILES_DIR/x270/setup-x270.sh"
     else
-        "$DOTFILES_DIR/thinkpad/setup-thinkpad.sh"
+        "$DOTFILES_DIR/x270/setup-x270.sh"
     fi
 fi
 

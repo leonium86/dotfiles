@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Optional ThinkPad & Laptop Extras Installer
+# Optional ThinkPad X270 Extras Installer
 # =============================================================================
 # Installs:
 #   1. External battery safety cutoff monitor (user systemd service)
@@ -11,22 +11,22 @@
 
 set -euo pipefail
 
-THINKPAD_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+X270_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 log()  { printf "\033[1;36m==>\033[0m %s\n" "$*"; }
 warn() { printf "\033[1;33m[warn]\033[0m %s\n" "$*" >&2; }
 
 # 1. External battery monitor (user-level)
-log "Installing ThinkPad external battery monitor..."
+log "Installing ThinkPad X270 external battery monitor..."
 mkdir -p "$HOME/bin" "$HOME/.config/systemd/user"
-cp "$THINKPAD_DIR/battery-monitor/check-external-battery.sh" "$HOME/bin/check-external-battery.sh"
+cp "$X270_DIR/battery-monitor/check-external-battery.sh" "$HOME/bin/check-external-battery.sh"
 chmod +x "$HOME/bin/check-external-battery.sh"
-cp "$THINKPAD_DIR/battery-monitor/check-external-battery.service" "$HOME/.config/systemd/user/check-external-battery.service"
+cp "$X270_DIR/battery-monitor/check-external-battery.service" "$HOME/.config/systemd/user/check-external-battery.service"
 
 # 2. Rclone Google Drive mount unit (user-level; config/tokens are NOT stored in git)
 log "Installing rclone-gdrive user systemd unit..."
 mkdir -p "$HOME/GoogleDrive"
-cp "$THINKPAD_DIR/rclone-gdrive/rclone-gdrive.service" "$HOME/.config/systemd/user/rclone-gdrive.service"
+cp "$X270_DIR/rclone-gdrive/rclone-gdrive.service" "$HOME/.config/systemd/user/rclone-gdrive.service"
 
 systemctl --user daemon-reload
 systemctl --user enable --now check-external-battery.service
@@ -40,8 +40,8 @@ fi
 
 # 3. System-level tweaks (BD PROCHOT + backlight udev rule)
 log "Installing system-level BD PROCHOT service & backlight udev rule (requires sudo)..."
-sudo "$THINKPAD_DIR/bdprochot/install-service.sh"
-sudo cp "$THINKPAD_DIR/udev/99-backlight.rules" /etc/udev/rules.d/99-backlight.rules
+sudo "$X270_DIR/bdprochot/install-service.sh"
+sudo cp "$X270_DIR/udev/99-backlight.rules" /etc/udev/rules.d/99-backlight.rules
 sudo udevadm control --reload-rules
 
-log "ThinkPad extras installed."
+log "ThinkPad X270 extras installed."

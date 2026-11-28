@@ -1,6 +1,6 @@
 # Dotfiles — Deep Pine & Luminous Teal
 
-Portable setup for **Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font** across Linux distros (Fedora, Arch, Ubuntu/Debian, openSUSE), plus optional ThinkPad hardware/service scripts.
+Portable setup for **Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font** across Linux distros (Fedora, Arch, Ubuntu/Debian, openSUSE), plus optional ThinkPad X270 hardware/service scripts.
 
 ## One-Line Install (on any fresh Linux distro)
 
@@ -14,14 +14,14 @@ Or via `curl` (before `git` is installed):
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/leonium86/dotfiles/main/install.sh)"
 ```
 
-On this ThinkPad (also restores battery monitor, BD PROCHOT fix, backlight rule, and `rclone-gdrive.service`):
+On the ThinkPad X270 (also restores battery monitor, BD PROCHOT fix, backlight rule, and `rclone-gdrive.service`):
 
 ```bash
-git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-thinkpad
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-x270
 ```
 
 ### Installer Flags
-- `./install.sh --with-thinkpad` — Also install scripts/services in `thinkpad/`
+- `./install.sh --with-x270` — Also install scripts/services in `x270/`
 - `./install.sh --links-only` — Only symlink the configs (skip packages, font, and `chsh`)
 - `./install.sh --no-packages` — Skip package manager installs
 - `./install.sh --no-font` — Skip Nerd Font download
@@ -35,4 +35,4 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 - `fastfetch/config.jsonc` — Compact greeting card + battery health module
 - `bat/config` — ANSI palette theme matching Kitty + italic text
 - `btop/` — `btop.conf` + custom `pine-teal.theme`
-- `thinkpad/` — Optional `bdprochot` MSR fix, `check-external-battery` monitor, `rclone-gdrive.service` unit (without secrets), and backlight udev rule
+- `x270/` — Optional ThinkPad X270 `bdprochot` MSR fix, `check-external-battery` monitor, `rclone-gdrive.service` unit (without secrets), and backlight udev rule
