@@ -1,0 +1,114 @@
+# ╔═════════════════════════════════════════════════════════════════╗
+# ║                 STARSHIP PROMPT CONFIGURATION                   ║
+# ║             Theme: Deep Pine & Luminous Teal (Rice)             ║
+# ╚═════════════════════════════════════════════════════════════════╝
+# Docs: https://starship.rs/config/
+
+# Add a blank line before each prompt (`false` for compact mode)
+add_newline = true
+
+# Max time (ms) Starship scans project files before skipping slow modules
+scan_timeout = 10
+
+# Prompt layout (two-line prompt: info on line 1, input arrow on line 2).
+# Toggle: remove the newline between `$cmd_duration` and `$character` for a single-line prompt.
+format = """
+$username$hostname$directory$git_branch$git_status$package$golang$rust$nodejs$python$cmd_duration
+$character"""
+
+# -------------------------------------------------------------------
+# PROMPT CHARACTER
+# -------------------------------------------------------------------
+[character]
+success_symbol = "[❯](bold fg:#2dd4bf)"
+error_symbol   = "[❯](bold fg:#f87171)"
+vimcmd_symbol  = "[❮](bold fg:#34d399)"
+
+# -------------------------------------------------------------------
+# USER & HOST
+# -------------------------------------------------------------------
+[username]
+# Toggle: set `true` to always show your username, `false` to show only on SSH/root
+show_always = false
+style_user  = "bold fg:#2dd4bf"
+format      = "[$user]($style) "
+
+[hostname]
+# Toggle: set `true` to hide hostname on local terminals and show only over SSH
+ssh_only = false
+style    = "fg:#14b8a6"
+format   = "[$ssh_symbol$hostname]($style) "
+
+# -------------------------------------------------------------------
+# DIRECTORY
+# -------------------------------------------------------------------
+[directory]
+style             = "bold fg:#5eead4"
+format            = "[ $path]($style) "
+truncation_length = 3
+truncate_to_repo  = true
+truncation_symbol = "…/"
+
+# -------------------------------------------------------------------
+# GIT
+# -------------------------------------------------------------------
+[git_branch]
+symbol = "󰘬 "
+style  = "bold fg:#34d399"
+format = "[$symbol$branch]($style) "
+
+[git_status]
+# Toggle: set `disabled = true` if large repos feel slow
+disabled   = false
+style      = "fg:#f59e0b"
+format     = "([$all_status$ahead_behind]($style) )"
+conflicted = "✖ "
+ahead      = "⇡${count} "
+behind     = "⇣${count} "
+diverged   = "⇕⇡${ahead_count}⇣${behind_count} "
+up_to_date = ""
+untracked  = ""
+modified   = "● "
+staged     = "✓ "
+renamed    = "» "
+deleted    = "🗑 "
+
+# -------------------------------------------------------------------
+# COMMAND DURATION
+# -------------------------------------------------------------------
+[cmd_duration]
+# Show duration only for commands taking >= 2000ms (2 seconds)
+min_time = 2_000
+style    = "fg:#fbbf24"
+format   = "[󱐋 $duration]($style) "
+
+# -------------------------------------------------------------------
+# LANGUAGE & PACKAGE MODULES (Set `disabled = true` to hide any)
+# -------------------------------------------------------------------
+[nodejs]
+disabled = false
+symbol   = " "
+style    = "fg:#34d399"
+format   = "[$symbol($version )]($style)"
+
+[python]
+disabled = false
+symbol   = "󰌠 "
+style    = "fg:#2dd4bf"
+format   = "[$symbol($version )]($style)"
+
+[rust]
+disabled = false
+symbol   = "󱘗 "
+style    = "fg:#f59e0b"
+format   = "[$symbol($version )]($style)"
+
+[golang]
+disabled = false
+symbol   = "󰟓 "
+style    = "fg:#38bdf8"
+format   = "[$symbol($version )]($style)"
+
+[package]
+# Toggle: set `disabled = false` to display package version from package.json/Cargo.toml
+disabled = true

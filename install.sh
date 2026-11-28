@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# =============================================================================
+# Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
+# =============================================================================
+# Usage:
+#   ./install.sh              # Full install (packages + font + symlinks + shell)
+#   ./install.sh --links-only # Only symlink configs (skip packages, font, chsh)
+#   ./install.sh --no-shell   # Install everything, skip changing default shell
+#   ./install.sh --dry-run    # Preview actions without making changes
+#
+# One-liner after pushing to GitHub (replace <USER>/<REPO>):
+#   REPO_URL="https://github.com/<USER>/<REPO>.git" bash -c "$(curl -fsSL https://raw.githubusercontent.com/<USER>/<REPO>/main/install.sh)"
+# =============================================================================
+
+set -euo pipefail
+
+# Default repo URL when invoked directly via `curl ... | bash` outside a clone
+REPO_URL="${REPO_URL:-}"
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
+
+DO_PACKAGES=true
+DO_FONT=true
+DO_LINKS=true
+DO_SHELL=true
+DRY_RUN=false
+
+for arg in "$@"; do
+    case "$arg" in
+        --links-only)
+            DO_PACKAGES=false
+            DO_FONT=false
+            DO_SHELL=false
+            ;;
+        --no-packages) DO_PACKAGES=false ;;
+        --no-font)     DO_FONT=false ;;
+        --no-shell)    DO_SHELL=false ;;
+        --dry-run)     DRY_RUN=true ;;
+        -h|--help)
+            sed -n '2,14p' "$0"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 1
+            ;;
+    esac
+done
+
+log()  { printf "\033[1;36m==>\033[0m %s\n" "$*"; }
+warn() { printf "\033[1;33m[warn]\033[0m %s\n" "$*" >&2; }
+
+run() {
+    if $DRY_RUN; then
+        printf "  [dry-run] %s\n" "$*"
+    else
+        "$@"
+    fi
+}
+
+has() { command -v "$1" >/dev/null 2>&1; }
+
+# Ensure ~/.local/bin is in PATH during installation
+export PATH="$HOME/.local/bin:$PATH"
+
+# -----------------------------------------------------------------------------
+# 1. Locate or clone dotfiles directory
+# -----------------------------------------------------------------------------
+SCRIPT_DIR=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+
+if [ -n "$SCRIPT_DIR" ] && [ -f "$SCRIPT_DIR/kitty/kitty.conf" ]; then
+    DOTFILES_DIR="$SCRIPT_DIR"
+elif [ -d "$DOTFILES_DIR/.git" ]; then
+    log "Updating existing dotfiles in $DOTFILES_DIR..."
+    run git -C "$DOTFILES_DIR" pull --ff-only
+elif [ -n "$REPO_URL" ]; then
+    log "Cloning $REPO_URL into $DOTFILES_DIR..."
+    run git clone "$REPO_URL" "$DOTFILES_DIR"
+else
+    echo "Error: Could not find dotfiles. Run from inside the repo or set REPO_URL." >&2
+    exit 1
+fi
+
+# -----------------------------------------------------------------------------
+# 2. Install packages (auto-detect distro package manager)
+# -----------------------------------------------------------------------------
+install_packages() {
+    local pm=""
+    if   has dnf;     then pm="dnf"
+    elif has pacman;  then pm="pacman"
+    elif has apt-get; then pm="apt"
+    elif has zypper;  then pm="zypper"
+    else
+        warn "Unsupported package manager. Install kitty, fish, git, curl, unzip, fontconfig, bat, fastfetch, fzf, eza, zoxide, starship manually."
+        return
+    fi
+
+    log "Detected package manager: $pm"
+
+    case "$pm" in
+        dnf)
+            run sudo dnf install -y kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide || true
+            ;;
+        pacman)
+            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide starship
+            ;;
+        apt)
+            run sudo apt-get update
+            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat fzf || true
+            # Ubuntu 24.04+ / newer Debian have eza, zoxide, fastfetch; ignore missing ones and fall back below
+            run sudo apt-get install -y eza zoxide fastfetch 2>/dev/null || true
+            ;;
+        zypper)
+            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat fastfetch fzf eza zoxide || true
+            ;;
+    esac
+
+    # Ensure ~/.local/bin exists for fallback installers
+    run mkdir -p "$HOME/.local/bin"
+
+    # Install Starship if not provided by distro package manager (Fedora/Debian/etc.)
+    if ! has starship; then
+        log "Installing starship into ~/.local/bin..."
+        if $DRY_RUN; then
+            echo "  [dry-run] curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b $HOME/.local/bin"
+        else
+            curl -fsSL https://starship.rs/install.sh | sh -s -- -y -b "$HOME/.local/bin"
+        fi
+    fi
+
+    # Install zoxide fallback if missing (e.g. older Debian/Ubuntu)
+    if ! has zoxide; then
+        log "Installing zoxide into ~/.local/bin..."
+        if $DRY_RUN; then
+            echo "  [dry-run] curl -fsSL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh"
+        else
+            curl -fsSL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
+        fi
+    fi
+
+    if ! has fastfetch; then
+        warn "fastfetch was not available in your distro's default repo; Fish will skip it gracefully until installed."
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# 3. Install JetBrainsMono Nerd Font
+# -----------------------------------------------------------------------------
+install_font() {
+    if has fc-list && fc-list : family | grep -i "JetBrainsMono Nerd Font" >/dev/null; then
+        log "JetBrainsMono Nerd Font already installed."
+        return
+    fi
+
+    log "Installing JetBrainsMono Nerd Font to ~/.local/share/fonts/..."
+    local font_dir="$HOME/.local/share/fonts/JetBrainsMonoNerdFont"
+    local tmp_zip
+    tmp_zip="$(mktemp /tmp/JetBrainsMono-XXXXXX.zip)"
+
+    run mkdir -p "$font_dir"
+    if $DRY_RUN; then
+        echo "  [dry-run] Download JetBrainsMono.zip -> $font_dir && fc-cache -f"
+    else
+        curl -fsSL -L "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip" -o "$tmp_zip"
+        unzip -oq "$tmp_zip" -d "$font_dir"
+        rm -f "$tmp_zip"
+        if has fc-cache; then
+            fc-cache -f "$HOME/.local/share/fonts"
+        fi
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# 4. Symlink config files (with automatic backup of existing files)
+# -----------------------------------------------------------------------------
+link_file() {
+    local src="$1"
+    local dst="$2"
+
+    run mkdir -p "$(dirname "$dst")"
+
+    if [ -L "$dst" ] && [ "$(readlink -f "$dst")" = "$(readlink -f "$src")" ]; then
+        log "Already linked: $dst"
+        return
+    fi
+
+    if [ -e "$dst" ] || [ -L "$dst" ]; then
+        local backup="${dst}.bak.$(date +%Y%m%d%H%M%S)"
+        log "Backing up existing $dst -> $backup"
+        run mv "$dst" "$backup"
+    fi
+
+    log "Linking $dst -> $src"
+    run ln -s "$src" "$dst"
+}
+
+link_configs() {
+    link_file "$DOTFILES_DIR/kitty/kitty.conf"       "$HOME/.config/kitty/kitty.conf"
+    link_file "$DOTFILES_DIR/fish/config.fish"       "$HOME/.config/fish/config.fish"
+    link_file "$DOTFILES_DIR/starship/starship.toml" "$HOME/.config/starship.toml"
+    link_file "$DOTFILES_DIR/fastfetch/config.jsonc" "$HOME/.config/fastfetch/config.jsonc"
+}
+
+# -----------------------------------------------------------------------------
+# 5. Optionally set Fish as default login shell
+# -----------------------------------------------------------------------------
+set_default_shell() {
+    local fish_bin
+    fish_bin="$(command -v fish || true)"
+    if [ -z "$fish_bin" ]; then
+        warn "fish binary not found; skipping chsh."
+        return
+    fi
+
+    if [ "${SHELL:-}" = "$fish_bin" ]; then
+        log "Default shell is already $fish_bin."
+        return
+    fi
+
+    if [ -f /etc/shells ] && ! grep -qxF "$fish_bin" /etc/shells; then
+        log "Adding $fish_bin to /etc/shells..."
+        if $DRY_RUN; then
+            echo "  [dry-run] echo $fish_bin | sudo tee -a /etc/shells"
+        else
+            echo "$fish_bin" | sudo tee -a /etc/shells >/dev/null
+        fi
+    fi
+
+    log "Setting default shell to $fish_bin..."
+    run chsh -s "$fish_bin" || warn "Could not change shell automatically; run: chsh -s $fish_bin"
+}
+
+# -----------------------------------------------------------------------------
+# Execute
+# -----------------------------------------------------------------------------
+$DO_PACKAGES && install_packages
+$DO_FONT     && install_font
+$DO_LINKS    && link_configs
+$DO_SHELL    && set_default_shell
+
+log "Done! Restart Kitty (or run 'exec fish') to see your setup."
