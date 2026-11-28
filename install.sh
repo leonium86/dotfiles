@@ -3,11 +3,12 @@
 # Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
 # =============================================================================
 # Usage:
-#   ./install.sh                # Full install (packages + font + symlinks + shell)
-#   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/rclone units
-#   ./install.sh --links-only   # Only symlink configs (skip packages, font, chsh)
+#   ./install.sh                # Full install (packages + font + symlinks + gdrive + shell)
+#   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/backlight fixes
+#   ./install.sh --links-only   # Only symlink configs (skip packages, font, gdrive, chsh)
 #   ./install.sh --no-packages  # Skip package manager installs
 #   ./install.sh --no-font      # Skip Nerd Font download
+#   ./install.sh --no-gdrive    # Skip Google Drive rclone setup
 #   ./install.sh --no-shell     # Skip changing default login shell
 #   ./install.sh --dry-run      # Preview actions without making changes
 #
@@ -23,6 +24,7 @@ DOTFILES_DIR="${DOTFILES_DIR:-$HOME/dotfiles}"
 DO_PACKAGES=true
 DO_FONT=true
 DO_LINKS=true
+DO_GDRIVE=true
 DO_SHELL=true
 DO_X270=false
 DRY_RUN=false
@@ -32,15 +34,17 @@ for arg in "$@"; do
         --links-only)
             DO_PACKAGES=false
             DO_FONT=false
+            DO_GDRIVE=false
             DO_SHELL=false
             ;;
         --no-packages) DO_PACKAGES=false ;;
         --no-font)     DO_FONT=false ;;
+        --no-gdrive)   DO_GDRIVE=false ;;
         --no-shell)    DO_SHELL=false ;;
         --with-x270)   DO_X270=true ;;
         --dry-run)     DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,16p' "$0"
+            sed -n '2,18p' "$0"
             exit 0
             ;;
         *)
@@ -93,7 +97,7 @@ install_packages() {
     elif has apt-get; then pm="apt"
     elif has zypper;  then pm="zypper"
     else
-        warn "Unsupported package manager. Install kitty, fish, git, curl, unzip, fontconfig, bat, btop, fastfetch, fzf, eza, zoxide, starship manually."
+        warn "Unsupported package manager. Install kitty, fish, git, curl, unzip, fontconfig, bat, btop, fastfetch, fzf, eza, zoxide, starship, rclone, fuse3 manually."
         return
     fi
 
@@ -101,18 +105,18 @@ install_packages() {
 
     case "$pm" in
         dnf)
-            run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide || true
+            run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 || true
             ;;
         pacman)
-            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship
+            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship rclone fuse3
             ;;
         apt)
             run sudo apt-get update
-            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf || true
+            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf rclone fuse3 || true
             run sudo apt-get install -y eza zoxide fastfetch 2>/dev/null || true
             ;;
         zypper)
-            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide || true
+            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 || true
             ;;
     esac
 
@@ -237,6 +241,15 @@ set_default_shell() {
 $DO_PACKAGES && install_packages
 $DO_FONT     && install_font
 $DO_LINKS    && link_configs
+
+if $DO_GDRIVE; then
+    if $DRY_RUN; then
+        "$DOTFILES_DIR/gdrive/setup-gdrive.sh" --dry-run
+    else
+        "$DOTFILES_DIR/gdrive/setup-gdrive.sh"
+    fi
+fi
+
 $DO_SHELL    && set_default_shell
 
 if $DO_X270; then

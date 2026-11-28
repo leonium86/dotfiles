@@ -1,0 +1,10 @@
+[Unit]
+Description=Auto-mount Google Drive once rclone.conf is configured
+
+[Path]
+PathExists=%h/.config/rclone/rclone.conf
+PathChanged=%h/.config/rclone/rclone.conf
+Unit=rclone-gdrive.service
+
+[Install]
+WantedBy=default.target

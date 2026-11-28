@@ -1,0 +1,16 @@
+[Unit]
+Description=Rclone Mount for Google Drive (gdrive)
+After=graphical-session.target
+# Wait until the user logs into Google via rclone (no crash-loop before auth)
+ConditionPathExists=%h/.config/rclone/rclone.conf
+
+[Service]
+Type=notify
+ExecStartPre=/bin/mkdir -p %h/GoogleDrive
+ExecStart=/usr/bin/env rclone mount gdrive: %h/GoogleDrive --vfs-cache-mode full --vfs-cache-max-age 24h --vfs-cache-max-size 5G --dir-cache-time 5m --poll-interval 15s --log-level INFO
+ExecStop=-/bin/sh -c 'fusermount3 -uz %h/GoogleDrive 2>/dev/null || fusermount -uz %h/GoogleDrive 2>/dev/null'
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
