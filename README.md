@@ -1,4 +1,4 @@
-# Dotfiles — Deep Pine & Luminous Teal
+# Dotfiles — Leonium's Personal dotfiles
 
 Portable Linux terminal rice (**Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, and optional **ThinkPad X270** hardware/battery scripts.
 
