@@ -4,6 +4,7 @@
 # =============================================================================
 # Usage:
 #   ./install.sh                # Full install (packages + font + symlinks + gdrive + shell)
+#   ./install.sh --with-kde     # Also apply KDE Plasma preferences, plasmoids & wallpapers
 #   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/backlight fixes
 #   ./install.sh --links-only   # Only symlink configs (skip packages, font, gdrive, chsh)
 #   ./install.sh --no-packages  # Skip package manager installs
@@ -26,6 +27,7 @@ DO_FONT=true
 DO_LINKS=true
 DO_GDRIVE=true
 DO_SHELL=true
+DO_KDE=false
 DO_X270=false
 DRY_RUN=false
 
@@ -41,6 +43,7 @@ for arg in "$@"; do
         --no-font)     DO_FONT=false ;;
         --no-gdrive)   DO_GDRIVE=false ;;
         --no-shell)    DO_SHELL=false ;;
+        --with-kde)    DO_KDE=true ;;
         --with-x270)   DO_X270=true ;;
         --dry-run)     DRY_RUN=true ;;
         -h|--help)
@@ -204,6 +207,8 @@ link_configs() {
     link_file "$DOTFILES_DIR/bat/config"                   "$HOME/.config/bat/config"
     link_file "$DOTFILES_DIR/btop/btop.conf"               "$HOME/.config/btop/btop.conf"
     link_file "$DOTFILES_DIR/btop/themes/pine-teal.theme"  "$HOME/.config/btop/themes/pine-teal.theme"
+    link_file "$DOTFILES_DIR/nano/nanorc"                  "$HOME/.config/nano/nanorc"
+    link_file "$DOTFILES_DIR/git/gitconfig"                "$HOME/.config/git/config"
 }
 
 # -----------------------------------------------------------------------------
@@ -251,6 +256,14 @@ if $DO_GDRIVE; then
 fi
 
 $DO_SHELL    && set_default_shell
+
+if $DO_KDE; then
+    if $DRY_RUN; then
+        "$DOTFILES_DIR/kde/setup-kde.sh" --dry-run
+    else
+        "$DOTFILES_DIR/kde/setup-kde.sh"
+    fi
+fi
 
 if $DO_X270; then
     if $DRY_RUN; then

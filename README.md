@@ -20,10 +20,10 @@ Or via `curl` (before `git` is installed):
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/leonium86/dotfiles/main/install.sh)"
 ```
 
-### ThinkPad X270 Install (Rice + Google Drive + X270 Hardware Fixes)
+### Fedora KDE + ThinkPad X270 Install
 
 ```bash
-git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-x270
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-kde --with-x270
 ```
 
 ---
@@ -32,6 +32,7 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 
 | Flag | Description |
 | :--- | :--- |
+| `--with-kde` | Also run `kde/setup-kde.sh` (KDE Plasma theme, KWin, shortcuts, plasmoids, wallpapers) |
 | `--with-x270` | Also run `x270/setup-x270.sh` (battery monitor, BD PROCHOT fix, backlight udev rule) |
 | `--links-only` | Only symlink configs (skips packages, font, Google Drive setup, and `chsh`) |
 | `--no-packages` | Skip package manager installs |
@@ -58,10 +59,17 @@ dotfiles/
 ├── btop/
 │   ├── btop.conf                    # btop settings
 │   └── themes/pine-teal.theme       # Custom Deep Pine & Luminous Teal btop theme
+├── git/gitconfig                    # Portable Git defaults (`~/.gitconfig.local` for identity)
+├── nano/nanorc                      # Nano editor config (line numbers, syntax, 4-space tabs)
 ├── gdrive/
 │   ├── setup-gdrive.sh              # Credential-free Google Drive setup script
 │   ├── rclone-gdrive.service        # User systemd mount unit (`gdrive:` -> ~/GoogleDrive)
 │   └── rclone-gdrive.path           # Auto-starts service when ~/.config/rclone/rclone.conf appears
+├── kde/                             # Optional KDE Plasma 6 preferences (enabled via --with-kde)
+│   ├── setup-kde.sh                 # Apply saved KDE configs/assets (or `--save` to snapshot)
+│   ├── config/                      # KDE globals, KWin, shortcuts, panel/applets, Dolphin, GTK
+│   ├── plasmoids/                   # AndromedaLauncher, netspeedWidget, thermalmonitor
+│   └── wallpapers/                  # Desktop and lock screen wallpapers
 └── x270/                            # Optional ThinkPad X270 scripts (enabled via --with-x270)
     ├── setup-x270.sh                # X270 extras installer
     ├── battery-monitor/             # BAT1 <= 30% safety alert service
@@ -83,6 +91,8 @@ All configs include inline `# Toggle:` comments so features can be adjusted easi
 | **Fastfetch** | `fastfetch/config.jsonc` | `~/.config/fastfetch/config.jsonc` | Compact system & battery card |
 | **bat** | `bat/config` | `~/.config/bat/config` | Uses Kitty's ANSI palette |
 | **btop** | `btop/btop.conf` + `pine-teal.theme` | `~/.config/btop/` | Custom `pine-teal` theme |
+| **Nano** | `nano/nanorc` | `~/.config/nano/nanorc` | Syntax highlighting, line numbers, 4-space tabs |
+| **Git** | `git/gitconfig` | `~/.config/git/config` | Portable defaults; put identity in `~/.gitconfig.local` |
 
 **Packages installed by `install.sh`:** `kitty`, `fish`, `git`, `curl`, `unzip`, `fontconfig`, `bat`, `btop`, `fastfetch`, `fzf`, `eza`, `zoxide`, `starship`, `rclone`, `fuse3`, plus **JetBrainsMono Nerd Font** into `~/.local/share/fonts/JetBrainsMonoNerdFont/`.
 
@@ -128,3 +138,16 @@ Only installed when passing `--with-x270` (or running `./x270/setup-x270.sh` dir
   - Installs `/usr/local/bin/bdprochot`, `disable-bdprochot.service` (boot), and `/usr/lib/systemd/system-sleep/disable-bdprochot.sh` (resume from suspend) via `sudo` to prevent false CPU throttling.
 - **Backlight Udev Rule** (`x270/udev/99-backlight.rules`):
   - Installs `/etc/udev/rules.d/99-backlight.rules` (`SUBSYSTEM=="backlight", ENV{ID_BACKLIGHT_CLAMP}="100%"`) and reloads udev rules.
+
+---
+
+## KDE Plasma 6 Preferences (`kde/`, Opt-In)
+
+Installed when passing `--with-kde` (or running `./kde/setup-kde.sh` directly):
+
+- **Appearance & Theme** (`kdeglobals`, `gtk-3.0-settings.ini`, `gtk-4.0-settings.ini`, `xsettingsd.conf`, `gtk-dconf.ini`): Fedora Dark Look & Feel, `AnimationDurationFactor=0`, Kitty set as default KDE terminal (`TerminalApplication=kitty`), and matching dark GTK/`dconf` settings.
+- **Window Behavior & Effects** (`kwinrc`): `FocusFollowsMouse` (100ms delay), Dim Inactive effect (strength 50), and custom 3-column tiling layout.
+- **Panel, Applets & Plasmoids** (`plasma-org.kde.plasma.desktop-appletsrc`, `plasmashellrc`, `kde/plasmoids/`): Floating bottom panel with `AndromedaLauncher`, `org.kde.netspeedWidget`, and `org.kde.olib.thermalmonitor`.
+- **Wallpapers** (`kde/wallpapers/`, `kscreenlockerrc`): Installs desktop (`1361265.png`) and lock screen (`1361267.png`) wallpapers to `~/.local/share/wallpapers/dotfiles/`.
+- **Input, Dolphin & Shortcuts** (`kcminputrc`, `dolphinrc`, `kglobalshortcutsrc`, `powermanagementprofilesrc`): Touchpad natural scroll & acceleration, Dolphin menubar hidden, and `Ctrl+Alt+T` shortcut for Kitty.
+- **Re-snapshotting future tweaks:** Run `./kde/setup-kde.sh --save` after changing KDE settings, then commit and push.

@@ -1,0 +1,27 @@
+# =============================================================================
+# Portable Git Defaults (No Personal Identity or Credentials)
+# =============================================================================
+# Symlinked to ~/.config/git/config
+# Put machine-local `user.name` and `user.email` in ~/.gitconfig.local
+
+[init]
+	defaultBranch = main
+
+[core]
+	editor = nano
+	autocrlf = input
+
+[pull]
+	rebase = false
+
+[fetch]
+	prune = true
+
+[diff]
+	colorMoved = zebra
+
+[color]
+	ui = auto
+
+[include]
+	path = ~/.gitconfig.local

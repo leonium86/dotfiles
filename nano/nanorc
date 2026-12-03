@@ -1,0 +1,29 @@
+# =============================================================================
+# Nano Editor Configuration
+# =============================================================================
+# Symlinked to ~/.config/nano/nanorc
+
+# Syntax highlighting from system nano definitions
+include "/usr/share/nano/*.nanorc"
+
+# Line numbers & visual indicators
+set linenumbers
+set indicator
+set minibar
+
+# Indentation (4 spaces)
+set tabsize 4
+set tabstospaces
+set autoindent
+
+# Navigation & mouse support
+set mouse
+set softwrap
+set atblanks
+set zap
+
+# Subtle Pine & Teal UI colors
+set titlecolor bold,cyan,black
+set numbercolor teal
+set keycolor cyan
+set functioncolor white
