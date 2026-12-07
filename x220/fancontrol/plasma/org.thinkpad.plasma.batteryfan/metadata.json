@@ -1,0 +1,26 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "ThinkPad X220 Fan Control"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Power, battery, power profiles, and ThinkPad X220 fan control in one tray popup",
+        "EnabledByDefault": true,
+        "Icon": "battery-full",
+        "Id": "org.thinkpad.plasma.batteryfan",
+        "License": "GPL-2.0+",
+        "Name": "Power, Battery & ThinkPad Fan",
+        "Version": "0.1.0"
+    },
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.powermanagement"
+    ]
+}

@@ -1,6 +1,6 @@
 # Dotfiles — Leonium's Personal dotfiles
 
-Portable Linux terminal rice (**Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, and optional **ThinkPad X270** hardware/battery scripts.
+Portable Linux terminal rice (**Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, and optional **ThinkPad X220 / X270** hardware scripts.
 
 Supports **Fedora (`dnf`)**, **Arch (`pacman`)**, **Ubuntu/Debian (`apt`)**, and **openSUSE (`zypper`)**.
 
@@ -20,6 +20,12 @@ Or via `curl` (before `git` is installed):
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/leonium86/dotfiles/main/install.sh)"
 ```
 
+### Fedora KDE + ThinkPad X220 Install
+
+```bash
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-kde --with-x220
+```
+
 ### Fedora KDE + ThinkPad X270 Install
 
 ```bash
@@ -33,6 +39,7 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 | Flag | Description |
 | :--- | :--- |
 | `--with-kde` | Also run `kde/setup-kde.sh` (KDE Plasma theme, KWin, shortcuts, plasmoids, wallpapers) |
+| `--with-x220` | Also run `x220/setup-x220.sh` (ThinkPad X220 safe fan control daemon, QML D-Bus plugin & Plasma widgets) |
 | `--with-x270` | Also run `x270/setup-x270.sh` (battery monitor, BD PROCHOT fix, backlight udev rule) |
 | `--links-only` | Only symlink configs (skips packages, font, Google Drive setup, and `chsh`) |
 | `--no-packages` | Skip package manager installs |
@@ -70,6 +77,9 @@ dotfiles/
 │   ├── config/                      # KDE globals, KWin, shortcuts, panel/applets, Dolphin, GTK
 │   ├── plasmoids/                   # AndromedaLauncher, netspeedWidget, thermalmonitor
 │   └── wallpapers/                  # Desktop and lock screen wallpapers
+├── x220/                            # Optional ThinkPad X220 fan control (enabled via --with-x220)
+│   ├── setup-x220.sh                # X220 deps, Qt6 QML D-Bus plugin, Plasma widgets & daemon installer
+│   └── fancontrol/                  # thinkpad-fand, thinkpad-fanctl, Plasma widgets, RPM spec & tests
 └── x270/                            # Optional ThinkPad X270 scripts (enabled via --with-x270)
     ├── setup-x270.sh                # X270 extras installer
     ├── battery-monitor/             # BAT1 <= 30% safety alert service
@@ -124,6 +134,18 @@ Once browser authentication finishes, `rclone-gdrive.path` automatically mounts 
 systemctl --user status rclone-gdrive.service rclone-gdrive.path
 systemctl --user restart rclone-gdrive.service
 ```
+
+---
+
+## ThinkPad X220 Fan Control (`x220/`, Opt-In)
+
+Only installed when passing `--with-x220` (or running `./x220/setup-x220.sh` directly):
+
+- **Safe Systemd/D-Bus Daemon** (`x220/fancontrol/thinkpad_fancontrol/`):
+  - Installs `/usr/local/bin/thinkpad-fand` (`thinkpad-fancontrol.service`), `/usr/local/bin/thinkpad-fanctl`, `/etc/modprobe.d/thinkpad_acpi.conf` (`fan_control=1`), D-Bus (`org.thinkpad.FanControl`), and PolicyKit policies.
+  - Dynamically tracks `tuned-ppd` / `PowerProfiles`, handles S3 suspend/resume via `logind` `PrepareForSleep`, supports live config reload (`thinkpad-fanctl reload` / `SIGHUP`), and enforces an emergency `80°C` EC `auto` fallback.
+- **Zero-Subprocess KDE Plasma 6 Integration** (`x220/fancontrol/plasma/`):
+  - Builds the Qt6 QML D-Bus plugin (`libthinkpadfanqml.so` -> `~/.local/lib64/qt6/qml/org/thinkpad/fancontrol/`) and installs `org.thinkpad.plasma.batteryfan` (unified Battery + Power Profile + Fan tray popup) and `org.thinkpad.plasma.fancompanion`.
 
 ---
 

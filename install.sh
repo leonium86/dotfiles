@@ -5,6 +5,7 @@
 # Usage:
 #   ./install.sh                # Full install (packages + font + symlinks + gdrive + shell)
 #   ./install.sh --with-kde     # Also apply KDE Plasma preferences, plasmoids & wallpapers
+#   ./install.sh --with-x220    # Also install ThinkPad X220 fan control daemon & Plasma widgets
 #   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/backlight fixes
 #   ./install.sh --links-only   # Only symlink configs (skip packages, font, gdrive, chsh)
 #   ./install.sh --no-packages  # Skip package manager installs
@@ -28,6 +29,7 @@ DO_LINKS=true
 DO_GDRIVE=true
 DO_SHELL=true
 DO_KDE=false
+DO_X220=false
 DO_X270=false
 DRY_RUN=false
 
@@ -44,6 +46,7 @@ for arg in "$@"; do
         --no-gdrive)   DO_GDRIVE=false ;;
         --no-shell)    DO_SHELL=false ;;
         --with-kde)    DO_KDE=true ;;
+        --with-x220)   DO_X220=true ;;
         --with-x270)   DO_X270=true ;;
         --dry-run)     DRY_RUN=true ;;
         -h|--help)
@@ -263,6 +266,13 @@ if $DO_KDE; then
     else
         "$DOTFILES_DIR/kde/setup-kde.sh"
     fi
+fi
+
+if $DO_X220; then
+    x220_args=()
+    $DO_PACKAGES || x220_args+=(--no-packages)
+    $DRY_RUN     && x220_args+=(--dry-run)
+    "$DOTFILES_DIR/x220/setup-x220.sh" "${x220_args[@]}"
 fi
 
 if $DO_X270; then

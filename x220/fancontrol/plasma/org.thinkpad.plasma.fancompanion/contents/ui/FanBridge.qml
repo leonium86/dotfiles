@@ -1,0 +1,1 @@
+../../../org.thinkpad.plasma.batteryfan/contents/ui/FanBridge.qml

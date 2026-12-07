@@ -260,7 +260,13 @@ do_save() {
 
     if [ -d "$PLASMOID_DEST" ]; then
         rm -rf "${PLASMOID_SRC:?}"/*
-        cp -a "$PLASMOID_DEST"/* "$PLASMOID_SRC"/ 2>/dev/null || true
+        for widget in "$PLASMOID_DEST"/*; do
+            [ -d "$widget" ] || continue
+            case "$(basename "$widget")" in
+                org.thinkpad.plasma.*) continue ;;
+            esac
+            cp -a "$widget" "$PLASMOID_SRC"/
+        done
     fi
 
     log "Snapshot complete. Check 'git -C $KDE_DIR/.. status' to review changes."

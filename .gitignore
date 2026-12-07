@@ -1,2 +1,6 @@
 *.bak.*
 .DS_Store
+__pycache__/
+*.pyc
+x220/fancontrol/plasma/qml_plugin/build/
+x220/fancontrol/dist/
