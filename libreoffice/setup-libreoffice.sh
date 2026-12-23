@@ -3,11 +3,11 @@
 # LibreOffice — Microsoft 365 Dark Theme, Defaults & Google Drive Compatibility
 # =============================================================================
 # Usage:
-#   ./setup-libreoffice.sh                # Install packages/fonts + theme + settings
-#   ./setup-libreoffice.sh --no-packages  # Skip distro package installs
-#   ./setup-libreoffice.sh --no-fonts     # Skip metric-matched MS Office fonts
-#   ./setup-libreoffice.sh --dry-run      # Preview actions without making changes
-#   ./setup-libreoffice.sh -h | --help    # Show usage help
+#   ./libreoffice/setup-libreoffice.sh                # Install packages/fonts + theme + settings
+#   ./libreoffice/setup-libreoffice.sh --no-packages  # Skip distro package installs
+#   ./libreoffice/setup-libreoffice.sh --no-fonts     # Skip metric-matched MS Office fonts
+#   ./libreoffice/setup-libreoffice.sh --dry-run      # Preview actions without making changes
+#   ./libreoffice/setup-libreoffice.sh -h | --help    # Show usage help
 #
 # What it configures:
 #   - Microsoft 365 Dark UI theme (custom .oxt built from libreoffice/theme/)

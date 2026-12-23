@@ -2,6 +2,11 @@
 # =============================================================================
 # Portable Rclone Google Drive Setup (No Credentials Stored in Git)
 # =============================================================================
+# Usage:
+#   ./gdrive/setup-gdrive.sh            # Install units, bookmarks & check auth
+#   ./gdrive/setup-gdrive.sh --dry-run  # Preview actions without making changes
+#   ./gdrive/setup-gdrive.sh -h|--help  # Show usage help
+#
 # - Installs systemd user service + path watcher for `gdrive:` -> ~/GoogleDrive
 # - Adds "Google Drive" sidebar bookmark to Nautilus (GTK) and Dolphin (KDE)
 # - Prompts to sign into Google via browser if `gdrive:` isn't configured yet
@@ -17,6 +22,14 @@ DRY_RUN=false
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=true ;;
+        -h|--help)
+            sed -n '2,14p' "$0"
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg" >&2
+            exit 1
+            ;;
     esac
 done
 

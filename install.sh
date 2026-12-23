@@ -15,7 +15,7 @@
 #   ./install.sh --no-shell       # Skip changing default login shell
 #   ./install.sh --dry-run        # Preview actions without making changes
 #
-# One-liner after pushing to GitHub:
+# One-liner:
 #   git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh
 # =============================================================================
 
@@ -54,7 +54,7 @@ for arg in "$@"; do
         --with-x270)       DO_X270=true ;;
         --dry-run)         DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,20p' "$0"
+            sed -n '2,21p' "$0"
             exit 0
             ;;
         *)

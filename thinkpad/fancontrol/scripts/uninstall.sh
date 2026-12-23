@@ -10,6 +10,10 @@ for arg in "$@"; do
     --system) MODE="system" ;;
     --all) MODE="all" ;;
     --purge) PURGE=1 ;;
+    -h|--help)
+      echo "Usage: $0 [--user|--system|--all] [--purge]"
+      exit 0
+      ;;
     *)
       echo "Usage: $0 [--user|--system|--all] [--purge]" >&2
       exit 2
