@@ -1,6 +1,6 @@
 # Dotfiles — Leonium's Personal Dotfiles
 
-Standardized Linux setup (**Kitty + Fish + Starship + Fastfetch + bat + btop + Nano + Git + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, optional **KDE Plasma 6** preferences, and shared **ThinkPad** hardware tooling built around the **T480** baseline (also shared with the **X270**).
+Standardized Linux setup (**Kitty + Fish + Starship + Fastfetch + bat + btop + Nano + Git + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, **LibreOffice** configured with a **Microsoft 365 Dark** theme & Office defaults, optional **KDE Plasma 6** preferences, and shared **ThinkPad** hardware tooling built around the **T480** baseline (also shared with the **X270**).
 
 Supports **Fedora (`dnf`)**, **Arch (`pacman`)**, **Ubuntu/Debian (`apt`)**, and **openSUSE (`zypper`)**.
 
@@ -49,6 +49,7 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 | `--no-packages` | Skip package manager installs |
 | `--no-font` | Skip downloading JetBrainsMono Nerd Font |
 | `--no-gdrive` | Skip Google Drive `rclone` mount & bookmark setup |
+| `--no-libreoffice` | Skip LibreOffice Microsoft 365 Dark theme & defaults |
 | `--no-shell` | Skip changing default login shell to `fish` |
 | `--dry-run` | Preview all actions without modifying anything |
 | `-h`, `--help` | Show usage help |
@@ -76,6 +77,9 @@ dotfiles/
 │   ├── setup-gdrive.sh              # Credential-free Google Drive setup script
 │   ├── rclone-gdrive.service        # User systemd mount unit (`gdrive:` -> ~/GoogleDrive)
 │   └── rclone-gdrive.path           # Auto-starts service when ~/.config/rclone/rclone.conf appears
+├── libreoffice/
+│   ├── setup-libreoffice.sh         # Installs LibreOffice, MS-matched fonts, theme & defaults
+│   └── theme/                       # Microsoft 365 Dark extension sources (built to .oxt)
 ├── kde/                             # Optional KDE Plasma 6 preferences (enabled via --with-kde)
 │   ├── setup-kde.sh                 # Apply saved KDE configs/assets (or `--save` to snapshot)
 │   ├── config/                      # KDE globals, KWin, shortcuts, panel/applets, Dolphin, GTK
@@ -146,6 +150,16 @@ systemctl --user restart rclone-gdrive.service
 ```
 
 > **Tip (performance):** rclone's shared Google Drive `client_id` frequently hits `403 RATE_LIMIT_EXCEEDED` slowdowns. Creating your own Google Cloud Desktop OAuth `client_id`/`client_secret` (see [rclone docs](https://rclone.org/drive/#making-your-own-client-id)) and applying it locally avoids global rate limits—never commit credentials to this repo.
+
+---
+
+## LibreOffice (`libreoffice/`, Microsoft 365 Dark & Defaults)
+
+Run automatically by `install.sh` (skip with `--no-libreoffice`, or run `./libreoffice/setup-libreoffice.sh` directly; supports `--no-packages`, `--no-fonts`, `--dry-run`):
+
+- **UI Theme & Layout:** Builds and registers `Microsoft365Dark.oxt` from `libreoffice/theme/`, enables the **Tabbed Ribbon** (`notebookbar.ui`) across Writer/Calc/Impress/Draw, sets **Colibre Dark SVG** icons (with fallback), neutral dark ribbon (`NotebookbarColorTransparency = 255`), and keeps white document/sheet cells.
+- **Microsoft Office Defaults:** Default save formats `.docx` (`Office Open XML Text`), `.xlsx` (`Calc Office Open XML`), and `.pptx` (`Impress MS PowerPoint 2007 XML`) with no format warnings; Writer default font `Calibri` (11pt body/list, 14pt heading via `Carlito`); Calc `Excel A1` formula syntax; 5-minute local AutoRecovery and local `.bak` backups.
+- **Google Drive (`rclone`) Compatibility:** Disables `.~lock.*#` lock files inside Drive (`UseDocumentOOoLockFile = false`) and writes temporary save files locally (`TempFileNextToLocalFile = false`) to avoid Drive Trash clutter and stuck lock errors. *(Avoid editing the same Drive file simultaneously on two devices, and open native Google Docs in the browser.)*
 
 ---
 

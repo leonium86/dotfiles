@@ -3,14 +3,15 @@
 # Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
 # =============================================================================
 # Usage:
-#   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + shell)
+#   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + libreoffice + shell)
 #   ./install.sh --with-kde       # Also apply KDE Plasma preferences, plasmoids & wallpapers
 #   ./install.sh --with-fancontrol # Also install shared ThinkPad fan control & temp monitor (alias: --with-t480)
 #   ./install.sh --with-x270      # Also install shared fan control + ThinkPad X270 extras
-#   ./install.sh --links-only     # Only symlink configs (skip packages, font, gdrive, chsh)
+#   ./install.sh --links-only     # Only symlink configs (skip packages, font, gdrive, libreoffice, chsh)
 #   ./install.sh --no-packages    # Skip package manager installs
 #   ./install.sh --no-font        # Skip Nerd Font download
 #   ./install.sh --no-gdrive      # Skip Google Drive rclone setup
+#   ./install.sh --no-libreoffice # Skip LibreOffice Microsoft 365 Dark theme & defaults
 #   ./install.sh --no-shell       # Skip changing default login shell
 #   ./install.sh --dry-run        # Preview actions without making changes
 #
@@ -27,6 +28,7 @@ DO_PACKAGES=true
 DO_FONT=true
 DO_LINKS=true
 DO_GDRIVE=true
+DO_LIBREOFFICE=true
 DO_SHELL=true
 DO_KDE=false
 DO_FANCONTROL=false
@@ -39,11 +41,13 @@ for arg in "$@"; do
             DO_PACKAGES=false
             DO_FONT=false
             DO_GDRIVE=false
+            DO_LIBREOFFICE=false
             DO_SHELL=false
             ;;
         --no-packages)     DO_PACKAGES=false ;;
         --no-font)         DO_FONT=false ;;
         --no-gdrive)       DO_GDRIVE=false ;;
+        --no-libreoffice)  DO_LIBREOFFICE=false ;;
         --no-shell)        DO_SHELL=false ;;
         --with-kde)        DO_KDE=true ;;
         --with-fancontrol|--with-t480) DO_FANCONTROL=true ;;
@@ -256,6 +260,13 @@ if $DO_GDRIVE; then
     else
         "$DOTFILES_DIR/gdrive/setup-gdrive.sh"
     fi
+fi
+
+if $DO_LIBREOFFICE; then
+    lo_args=()
+    $DO_PACKAGES || lo_args+=(--no-packages)
+    $DRY_RUN     && lo_args+=(--dry-run)
+    "$DOTFILES_DIR/libreoffice/setup-libreoffice.sh" "${lo_args[@]}"
 fi
 
 $DO_SHELL    && set_default_shell
