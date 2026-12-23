@@ -13,10 +13,12 @@ set -euo pipefail
 KDE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_SRC="$KDE_DIR/config"
 PLASMOID_SRC="$KDE_DIR/plasmoids"
+KWINSCRIPT_SRC="$KDE_DIR/kwin-scripts"
 WALLPAPER_SRC="$KDE_DIR/wallpapers"
 
 WALLPAPER_DEST="$HOME/.local/share/wallpapers/dotfiles"
 PLASMOID_DEST="$HOME/.local/share/plasma/plasmoids"
+KWINSCRIPT_DEST="$HOME/.local/share/kwin/scripts"
 
 MODE="install"
 DRY_RUN=false
@@ -181,6 +183,22 @@ do_install() {
         fi
     done
 
+    if [ -d "$KWINSCRIPT_SRC" ]; then
+        log "Installing custom KWin scripts to $KWINSCRIPT_DEST..."
+        run mkdir -p "$KWINSCRIPT_DEST"
+        for script in "$KWINSCRIPT_SRC"/*; do
+            [ -d "$script" ] || continue
+            local name
+            name="$(basename "$script")"
+            if $DRY_RUN; then
+                echo "  [dry-run] copy KWin script $name -> $KWINSCRIPT_DEST/$name"
+            else
+                rm -rf "$KWINSCRIPT_DEST/$name"
+                cp -a "$script" "$KWINSCRIPT_DEST/$name"
+            fi
+        done
+    fi
+
     log "Installing KDE & GTK configuration files..."
     local entry src_name dst_path
     for entry in "${CONFIG_MAP[@]}"; do
@@ -220,6 +238,8 @@ do_install() {
         fi
         if command -v qdbus6 >/dev/null 2>&1; then
             qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+        elif command -v gdbus >/dev/null 2>&1; then
+            gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
         fi
         log "KDE config applied. Log out and back in to reload all panel, applet, and shortcut changes."
     else
@@ -266,6 +286,15 @@ do_save() {
                 org.thinkpad.plasma.*) continue ;;
             esac
             cp -a "$widget" "$PLASMOID_SRC"/
+        done
+    fi
+
+    if [ -d "$KWINSCRIPT_DEST" ]; then
+        mkdir -p "$KWINSCRIPT_SRC"
+        rm -rf "${KWINSCRIPT_SRC:?}"/*
+        for script in "$KWINSCRIPT_DEST"/*; do
+            [ -d "$script" ] || continue
+            cp -a "$script" "$KWINSCRIPT_SRC"/
         done
     fi
 

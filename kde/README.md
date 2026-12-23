@@ -20,12 +20,14 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 | `setup-kde.sh` | Installs configs/assets (rendering `__WALLPAPER_DIR__` placeholders) or snapshots live settings with `--save` |
 | `config/` | `kdeglobals`, `kwinrc`, `dolphinrc`, `plasmashellrc`, `kglobalshortcutsrc`, `kcminputrc`, `kscreenlockerrc`, `plasma-org.kde.plasma.desktop-appletsrc`, `powermanagementprofilesrc`, GTK 3/4, `xsettingsd`, and `gtk-dconf.ini` |
 | `plasmoids/` | `AndromedaLauncher`, `org.kde.netspeedWidget`, and `org.kde.olib.thermalmonitor` |
+| `kwin-scripts/` | `win11-window-shortcuts` (Windows 11-style `Meta+Up`, `Meta+Down`, and `Meta+Shift+Down` behavior) |
 | `wallpapers/` | Desktop (`1361265.png`) and lock screen (`1361267.png`) wallpapers installed to `~/.local/share/wallpapers/dotfiles/` |
 
 ## Notable Preferences
 
 - **Appearance:** Fedora Dark Look & Feel, `AnimationDurationFactor=0`, Kitty as default terminal (`TerminalApplication=kitty`), matching dark GTK/`dconf` settings.
 - **Window behavior:** `FocusFollowsMouse` (100 ms delay), Dim Inactive effect (strength 50), and custom 3-column tiling layout.
+- **Windows 11 window shortcuts:** Smart `Meta+Up` (maximize / snap up through quarters), smart `Meta+Down` (restore / snap down / minimize), `Meta+Shift+Up` (vertical maximize), `Meta+Shift+Down` (restore vertically / minimize), `Meta+Tab` (Overview, keeping `Alt+Tab` for window switching and `Meta+W` as alternate), `Meta+M` (Minimize All via built-in `minimizeall` script), and `Meta+Z` (Tiles Editor, alongside `Meta+T`).
 - **Panel & input:** Floating bottom panel with launcher/network/thermal widgets; Dolphin menubar hidden; `Ctrl+Alt+T` opens Kitty; touchpad natural scroll & acceleration applied **in-place** so device-specific hardware IDs remain portable.
 
 ## Workflow Note
