@@ -3,17 +3,16 @@
 # Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
 # =============================================================================
 # Usage:
-#   ./install.sh                # Full install (packages + font + symlinks + gdrive + shell)
-#   ./install.sh --with-kde     # Also apply KDE Plasma preferences, plasmoids & wallpapers
-#   ./install.sh --with-x220    # Also install ThinkPad X220 fan control daemon & Plasma widgets
-#   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/backlight fixes
-#   ./install.sh --with-t480    # Also install ThinkPad T480 safe fan control & temp monitor
-#   ./install.sh --links-only   # Only symlink configs (skip packages, font, gdrive, chsh)
-#   ./install.sh --no-packages  # Skip package manager installs
-#   ./install.sh --no-font      # Skip Nerd Font download
-#   ./install.sh --no-gdrive    # Skip Google Drive rclone setup
-#   ./install.sh --no-shell     # Skip changing default login shell
-#   ./install.sh --dry-run      # Preview actions without making changes
+#   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + shell)
+#   ./install.sh --with-kde       # Also apply KDE Plasma preferences, plasmoids & wallpapers
+#   ./install.sh --with-fancontrol # Also install shared ThinkPad fan control & temp monitor (alias: --with-t480)
+#   ./install.sh --with-x270      # Also install shared fan control + ThinkPad X270 extras
+#   ./install.sh --links-only     # Only symlink configs (skip packages, font, gdrive, chsh)
+#   ./install.sh --no-packages    # Skip package manager installs
+#   ./install.sh --no-font        # Skip Nerd Font download
+#   ./install.sh --no-gdrive      # Skip Google Drive rclone setup
+#   ./install.sh --no-shell       # Skip changing default login shell
+#   ./install.sh --dry-run        # Preview actions without making changes
 #
 # One-liner after pushing to GitHub:
 #   git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh
@@ -30,9 +29,8 @@ DO_LINKS=true
 DO_GDRIVE=true
 DO_SHELL=true
 DO_KDE=false
-DO_X220=false
+DO_FANCONTROL=false
 DO_X270=false
-DO_T480=false
 DRY_RUN=false
 
 for arg in "$@"; do
@@ -43,15 +41,14 @@ for arg in "$@"; do
             DO_GDRIVE=false
             DO_SHELL=false
             ;;
-        --no-packages) DO_PACKAGES=false ;;
-        --no-font)     DO_FONT=false ;;
-        --no-gdrive)   DO_GDRIVE=false ;;
-        --no-shell)    DO_SHELL=false ;;
-        --with-kde)    DO_KDE=true ;;
-        --with-x220)   DO_X220=true ;;
-        --with-x270)   DO_X270=true ;;
-        --with-t480)   DO_T480=true ;;
-        --dry-run)     DRY_RUN=true ;;
+        --no-packages)     DO_PACKAGES=false ;;
+        --no-font)         DO_FONT=false ;;
+        --no-gdrive)       DO_GDRIVE=false ;;
+        --no-shell)        DO_SHELL=false ;;
+        --with-kde)        DO_KDE=true ;;
+        --with-fancontrol|--with-t480) DO_FANCONTROL=true ;;
+        --with-x270)       DO_X270=true ;;
+        --dry-run)         DRY_RUN=true ;;
         -h|--help)
             sed -n '2,20p' "$0"
             exit 0
@@ -271,26 +268,18 @@ if $DO_KDE; then
     fi
 fi
 
-if $DO_X220; then
-    x220_args=()
-    $DO_PACKAGES || x220_args+=(--no-packages)
-    $DRY_RUN     && x220_args+=(--dry-run)
-    "$DOTFILES_DIR/x220/setup-x220.sh" "${x220_args[@]}"
+if $DO_FANCONTROL && ! $DO_X270; then
+    fc_args=()
+    $DO_PACKAGES || fc_args+=(--no-packages)
+    $DRY_RUN     && fc_args+=(--dry-run)
+    "$DOTFILES_DIR/thinkpad/fancontrol/setup-fancontrol.sh" "${fc_args[@]}"
 fi
 
 if $DO_X270; then
-    if $DRY_RUN; then
-        echo "  [dry-run] $DOTFILES_DIR/x270/setup-x270.sh"
-    else
-        "$DOTFILES_DIR/x270/setup-x270.sh"
-    fi
-fi
-
-if $DO_T480; then
-    t480_args=()
-    $DO_PACKAGES || t480_args+=(--no-packages)
-    $DRY_RUN     && t480_args+=(--dry-run)
-    "$DOTFILES_DIR/t480/setup-t480.sh" "${t480_args[@]}"
+    x270_args=()
+    $DO_PACKAGES || x270_args+=(--no-packages)
+    $DRY_RUN     && x270_args+=(--dry-run)
+    "$DOTFILES_DIR/thinkpad/x270/setup-x270.sh" "${x270_args[@]}"
 fi
 
 log "Done! Restart Kitty (or run 'exec fish') to see your setup."

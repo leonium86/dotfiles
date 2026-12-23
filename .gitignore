@@ -2,7 +2,5 @@
 .DS_Store
 __pycache__/
 *.pyc
-x220/fancontrol/plasma/qml_plugin/build/
-x220/fancontrol/dist/
-t480/fancontrol/plasma/qml_plugin/build/
-t480/fancontrol/dist/
+thinkpad/fancontrol/plasma/qml_plugin/build/
+thinkpad/fancontrol/dist/

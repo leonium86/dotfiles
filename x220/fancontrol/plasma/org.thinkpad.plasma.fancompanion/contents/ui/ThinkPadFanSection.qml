@@ -1,1 +1,0 @@
-../../../org.thinkpad.plasma.batteryfan/contents/ui/ThinkPadFanSection.qml
