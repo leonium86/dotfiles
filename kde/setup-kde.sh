@@ -3,7 +3,7 @@
 # Portable KDE Plasma 6 Preferences & Assets Setup
 # =============================================================================
 # Usage:
-#   ./kde/setup-kde.sh            # Apply saved KDE configs, plasmoids, wallpapers
+#   ./kde/setup-kde.sh            # Apply saved KDE configs, scripts, plasmoids & wallpapers
 #   ./kde/setup-kde.sh --save     # Snapshot current live KDE settings back into repo
 #   ./kde/setup-kde.sh --dry-run  # Preview install actions without making changes
 # =============================================================================
@@ -14,11 +14,13 @@ KDE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_SRC="$KDE_DIR/config"
 PLASMOID_SRC="$KDE_DIR/plasmoids"
 KWINSCRIPT_SRC="$KDE_DIR/kwin-scripts"
+APPS_SRC="$KDE_DIR/applications"
 WALLPAPER_SRC="$KDE_DIR/wallpapers"
 
 WALLPAPER_DEST="$HOME/.local/share/wallpapers/dotfiles"
 PLASMOID_DEST="$HOME/.local/share/plasma/plasmoids"
 KWINSCRIPT_DEST="$HOME/.local/share/kwin/scripts"
+APPS_DEST="$HOME/.local/share/applications"
 
 MODE="install"
 DRY_RUN=false
@@ -50,12 +52,12 @@ run() {
 }
 
 # Config files managed directly (repo_name:home_relative_dst)
+# Note: kwinrc and kglobalshortcutsrc are merged safely instead of overwritten
+# so machine-specific monitor/activity UUIDs stay intact.
 CONFIG_MAP=(
     "kdeglobals:.config/kdeglobals"
-    "kwinrc:.config/kwinrc"
     "dolphinrc:.config/dolphinrc"
     "plasmashellrc:.config/plasmashellrc"
-    "kglobalshortcutsrc:.config/kglobalshortcutsrc"
     "powermanagementprofilesrc:.config/powermanagementprofilesrc"
     "gtk-3.0-settings.ini:.config/gtk-3.0/settings.ini"
     "gtk-4.0-settings.ini:.config/gtk-4.0/settings.ini"
@@ -104,7 +106,7 @@ apply_touchpad_settings() {
     fi
 
     # Update any existing TouchPad section in-place so hardware IDs stay portable
-    if command -v python3 >/dev/null 2>&1 && grep -qi "TouchPad" "$dst"; then
+    if command -v python3 >/dev/null 2>&1 && grep -qiE "TouchPad|Synaptics" "$dst"; then
         log "Applying touchpad settings to existing device section in $dst..."
         if $DRY_RUN; then
             echo "  [dry-run] update TouchPad settings in $dst"
@@ -116,7 +118,7 @@ import sys
 path = sys.argv[1]
 prefs = {
     "NaturalScroll": "true",
-    "PointerAcceleration": "0.400",
+    "PointerAcceleration": "1.000",
     "PointerAccelerationProfile": "1",
 }
 
@@ -137,7 +139,8 @@ for line in lines:
     if stripped.startswith("[") and stripped.endswith("]"):
         if in_touchpad:
             flush_missing()
-        in_touchpad = "touchpad" in stripped.lower()
+        low = stripped.lower()
+        in_touchpad = ("touchpad" in low) or ("synaptics" in low)
         seen_keys = set()
         out.append(line)
         continue
@@ -159,6 +162,329 @@ PY
     else
         install_file_if_changed "$src" "$dst"
     fi
+}
+
+apply_kwin_settings() {
+    local dst="$HOME/.config/kwinrc"
+    local src="$CONFIG_SRC/kwinrc"
+
+    if [ ! -f "$dst" ]; then
+        install_file_if_changed "$src" "$dst"
+        return
+    fi
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        install_file_if_changed "$src" "$dst"
+        return
+    fi
+
+    if $DRY_RUN; then
+        log "Merging managed KWin settings into $dst..."
+        echo "  [dry-run] merge [Effect-diminactive], [Plugins], [Windows], [Xwayland] into $dst"
+        return
+    fi
+
+    python3 - "$dst" "$src" <<'PY'
+import sys, shutil
+from datetime import datetime
+
+dst_path, src_path = sys.argv[1], sys.argv[2]
+managed_sections = {"[Effect-diminactive]", "[Plugins]", "[Windows]", "[Xwayland]"}
+
+def parse_ini(path):
+    sections = {}
+    cur = None
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            s = line.strip()
+            if s.startswith("[") and s.endswith("]"):
+                cur = s
+                sections.setdefault(cur, {})
+            elif cur and "=" in line and not s.startswith("#"):
+                k, v = line.split("=", 1)
+                sections[cur][k.strip()] = v
+    return sections
+
+src_sections = parse_ini(src_path)
+updates = {sec: src_sections[sec] for sec in managed_sections if sec in src_sections}
+
+with open(dst_path, "r", encoding="utf-8") as f:
+    orig_lines = f.read().splitlines()
+
+out = []
+cur = None
+seen_keys = {}
+seen_sections = set()
+changed = False
+
+def flush_section(sec):
+    global changed
+    if sec in updates:
+        for k, v in updates[sec].items():
+            if k not in seen_keys.get(sec, set()):
+                out.append(f"{k}={v}")
+                changed = True
+
+for line in orig_lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        if cur is not None:
+            flush_section(cur)
+        cur = s
+        seen_sections.add(cur)
+        seen_keys.setdefault(cur, set())
+        out.append(line)
+        continue
+    if cur in updates and "=" in line and not s.startswith("#"):
+        k, v = line.split("=", 1)
+        ks = k.strip()
+        if ks in updates[cur]:
+            seen_keys[cur].add(ks)
+            if v != updates[cur][ks]:
+                out.append(f"{ks}={updates[cur][ks]}")
+                changed = True
+                continue
+    out.append(line)
+
+if cur is not None:
+    flush_section(cur)
+
+for sec, kv in updates.items():
+    if sec not in seen_sections:
+        if out and out[-1] != "":
+            out.append("")
+        out.append(sec)
+        for k, v in kv.items():
+            out.append(f"{k}={v}")
+        changed = True
+
+if changed:
+    bak = f"{dst_path}.bak.{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    shutil.copy2(dst_path, bak)
+    with open(dst_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"==> Merged KWin settings into {dst_path} (backup -> {bak})")
+else:
+    print(f"==> Up to date: {dst_path}")
+PY
+}
+
+kwin_reconfigure() {
+    if command -v qdbus6 >/dev/null 2>&1; then
+        qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    elif command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+    fi
+}
+
+reload_win11_kwin_script() {
+    command -v gdbus >/dev/null 2>&1 || return 0
+    local script_js="$KWINSCRIPT_DEST/win11-window-shortcuts/contents/code/main.js"
+    [ -f "$script_js" ] || return 0
+    gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.unloadScript win11-window-shortcuts >/dev/null 2>&1 || true
+    sleep 0.2
+    gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.loadScript "$script_js" win11-window-shortcuts >/dev/null 2>&1 || true
+    gdbus call --session --dest org.kde.KWin --object-path /Scripting \
+        --method org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+    sleep 0.2
+}
+
+apply_shortcuts_file_merge() {
+    local dst="$HOME/.config/kglobalshortcutsrc"
+
+    if [ ! -f "$dst" ]; then
+        install_file_if_changed "$CONFIG_SRC/kglobalshortcutsrc" "$dst"
+        return
+    fi
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        install_file_if_changed "$CONFIG_SRC/kglobalshortcutsrc" "$dst"
+        return
+    fi
+
+    if $DRY_RUN; then
+        log "Merging managed Windows 11 shortcuts into $dst..."
+        echo "  [dry-run] merge [kwin] and [services] Windows 11 shortcuts into $dst"
+        return
+    fi
+
+    python3 - "$dst" <<'PY'
+import sys, shutil
+from datetime import datetime
+
+dst_path = sys.argv[1]
+
+UPDATES = {
+    "[kwin]": {
+        "Edit Tiles": "Meta+T\\tMeta+Z,Meta+T,Toggle Tiles Editor",
+        "MinimizeAll": "Meta+M,none,Minimize all windows",
+        "Overview": "Meta+W\\tMeta+Tab,Meta+W,Toggle Overview",
+        "Walk Through Windows": "Alt+Tab,Alt+Tab\\tMeta+Tab,Walk Through Windows",
+        "Walk Through Windows (Reverse)": "Alt+Shift+Tab,Alt+Shift+Tab\\tMeta+Shift+Tab,Walk Through Windows (Reverse)",
+        "Win11CloseDesktop": "Meta+Ctrl+F4,none,Windows 11: Close Current Virtual Desktop",
+        "Win11CreateDesktop": "Meta+Ctrl+D,none,Windows 11: Create Virtual Desktop",
+        "Win11WindowDown": "Meta+Down,none,Windows 11: Restore\\\\, Snap Down\\\\, or Minimize",
+        "Win11WindowShiftDown": "Meta+Shift+Down,none,Windows 11: Restore Vertically or Minimize",
+        "Win11WindowUp": "Meta+Up,none,Windows 11: Maximize or Snap Up",
+        "Window Maximize Vertical": "Meta+Shift+Up,none,Maximize Window Vertically",
+        "Window Quick Tile Bottom": "none,Meta+Down,Quick Tile Window to the Bottom",
+        "Window Quick Tile Top": "none,Meta+Up,Quick Tile Window to the Top",
+    },
+    "[services][btop.desktop]": {
+        "_launch": "Ctrl+Shift+Esc",
+    },
+    "[services][kitty.desktop]": {
+        "_launch": "Ctrl+Alt+T",
+    },
+    "[services][org.kde.konsole.desktop]": {
+        "_launch": "none",
+    },
+    "[services][org.kde.krunner.desktop]": {
+        "_launch": "Alt+Space\\tAlt+F2\\tSearch\\tMeta+R",
+    },
+    "[services][org.kde.spectacle.desktop]": {
+        "RecordRegion": "Meta+Shift+R",
+        "RectangularRegionScreenShot": "Meta+Shift+S\\tMeta+Shift+Print",
+        "_launch": "Print",
+    },
+}
+
+with open(dst_path, "r", encoding="utf-8") as f:
+    orig_lines = f.read().splitlines()
+
+out = []
+cur = None
+seen_keys = {}
+seen_sections = set()
+changed = False
+
+def flush_section(sec):
+    global changed
+    if sec in UPDATES:
+        for k, v in UPDATES[sec].items():
+            if k not in seen_keys.get(sec, set()):
+                out.append(f"{k}={v}")
+                changed = True
+
+for line in orig_lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        if cur is not None:
+            flush_section(cur)
+        cur = s
+        seen_sections.add(cur)
+        seen_keys.setdefault(cur, set())
+        out.append(line)
+        continue
+    if cur in UPDATES and "=" in line:
+        k, v = line.split("=", 1)
+        ks = k.strip()
+        if ks in UPDATES[cur]:
+            seen_keys[cur].add(ks)
+            if v != UPDATES[cur][ks]:
+                out.append(f"{ks}={UPDATES[cur][ks]}")
+                changed = True
+                continue
+    out.append(line)
+
+if cur is not None:
+    flush_section(cur)
+
+for sec, kv in UPDATES.items():
+    if sec not in seen_sections:
+        if out and out[-1] != "":
+            out.append("")
+        out.append(sec)
+        for k, v in kv.items():
+            out.append(f"{k}={v}")
+        changed = True
+
+if changed:
+    bak = f"{dst_path}.bak.{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    shutil.copy2(dst_path, bak)
+    with open(dst_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"==> Merged shortcuts into {dst_path} (backup -> {bak})")
+else:
+    print(f"==> Up to date: {dst_path}")
+PY
+}
+
+apply_shortcuts_live() {
+    command -v gdbus >/dev/null 2>&1 || return 1
+    command -v python3 >/dev/null 2>&1 || return 1
+    gdbus call --session --dest org.kde.kglobalaccel --object-path /kglobalaccel \
+        --method org.kde.KGlobalAccel.allComponents >/dev/null 2>&1 || return 1
+
+    log "Applying Windows 11 shortcuts live via KGlobalAccel D-Bus..."
+    python3 - <<'PY'
+import subprocess
+
+SHIFT = 0x02000000
+CTRL  = 0x04000000
+ALT   = 0x08000000
+META  = 0x10000000
+
+ESC   = 0x01000000
+TAB   = 0x01000001
+PRINT = 0x01000009
+UP    = 0x01000013
+DOWN  = 0x01000015
+F2    = 0x01000031
+F4    = 0x01000033
+SPACE = 0x20
+SEARCH = 0x01000092
+
+def set_shortcut(component, action, comp_friendly, act_friendly, keys):
+    arr = "@ai []" if not keys else str(keys)
+    try:
+        subprocess.check_call([
+            'gdbus', 'call', '--session',
+            '--dest', 'org.kde.kglobalaccel',
+            '--object-path', '/kglobalaccel',
+            '--method', 'org.kde.KGlobalAccel.setForeignShortcut',
+            f"['{component}', '{action}', '{comp_friendly}', '{act_friendly}']",
+            arr,
+        ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except subprocess.CalledProcessError:
+        return False
+
+# 1. Clear conflicting bindings first
+clear_first = [
+    ('kwin', 'Window Quick Tile Top', 'KWin', 'Quick Tile Window to the Top', []),
+    ('kwin', 'Window Quick Tile Bottom', 'KWin', 'Quick Tile Window to the Bottom', []),
+    ('kwin', 'Walk Through Windows', 'KWin', 'Walk Through Windows', [ALT | TAB]),
+    ('kwin', 'Walk Through Windows (Reverse)', 'KWin', 'Walk Through Windows (Reverse)', [ALT | SHIFT | TAB]),
+    ('org.kde.spectacle.desktop', 'RecordRegion', 'Spectacle', 'Start/Stop Region Recording', [META | SHIFT | ord('R')]),
+    ('org.kde.spectacle.desktop', '_launch', 'Spectacle', 'Spectacle', [PRINT]),
+]
+
+# 2. Apply Windows 11 & app bindings
+apply_list = [
+    ('kwin', 'Win11WindowUp', 'KWin', 'Windows 11: Maximize or Snap Up', [META | UP]),
+    ('kwin', 'Win11WindowDown', 'KWin', 'Windows 11: Restore, Snap Down, or Minimize', [META | DOWN]),
+    ('kwin', 'Win11WindowShiftDown', 'KWin', 'Windows 11: Restore Vertically or Minimize', [META | SHIFT | DOWN]),
+    ('kwin', 'Win11CreateDesktop', 'KWin', 'Windows 11: Create Virtual Desktop', [META | CTRL | ord('D')]),
+    ('kwin', 'Win11CloseDesktop', 'KWin', 'Windows 11: Close Current Virtual Desktop', [META | CTRL | F4]),
+    ('kwin', 'Window Maximize Vertical', 'KWin', 'Maximize Window Vertically', [META | SHIFT | UP]),
+    ('kwin', 'Overview', 'KWin', 'Toggle Overview', [META | TAB, META | ord('W')]),
+    ('kwin', 'MinimizeAll', 'KWin', 'Minimize all windows', [META | ord('M')]),
+    ('kwin', 'Edit Tiles', 'KWin', 'Toggle Tiles Editor', [META | ord('T'), META | ord('Z')]),
+    ('org.kde.krunner.desktop', '_launch', 'KRunner', 'KRunner', [ALT | SPACE, ALT | F2, SEARCH, META | ord('R')]),
+    ('org.kde.spectacle.desktop', 'RectangularRegionScreenShot', 'Spectacle', 'Capture Rectangular Region', [META | SHIFT | ord('S'), META | SHIFT | PRINT]),
+    ('kitty.desktop', '_launch', 'kitty', 'kitty', [CTRL | ALT | ord('T')]),
+    ('org.kde.konsole.desktop', '_launch', 'Konsole', 'Konsole', []),
+    ('btop.desktop', '_launch', 'btop++', 'btop++', [CTRL | SHIFT | ESC]),
+]
+
+for item in clear_first + apply_list:
+    ok = set_shortcut(*item)
+    if not ok:
+        print(f"  [warn] skipped unavailable shortcut target: {item[0]}:{item[1]}")
+PY
 }
 
 do_install() {
@@ -199,6 +525,15 @@ do_install() {
         done
     fi
 
+    if [ -d "$APPS_SRC" ]; then
+        log "Installing desktop shortcut entries to $APPS_DEST..."
+        run mkdir -p "$APPS_DEST"
+        for entry in "$APPS_SRC"/*.desktop; do
+            [ -f "$entry" ] || continue
+            install_file_if_changed "$entry" "$APPS_DEST/$(basename "$entry")"
+        done
+    fi
+
     log "Installing KDE & GTK configuration files..."
     local entry src_name dst_path
     for entry in "${CONFIG_MAP[@]}"; do
@@ -221,6 +556,7 @@ do_install() {
         fi
     done
 
+    apply_kwin_settings
     apply_touchpad_settings
 
     if [ -f "$CONFIG_SRC/gtk-dconf.ini" ] && command -v dconf >/dev/null 2>&1; then
@@ -233,23 +569,27 @@ do_install() {
     fi
 
     if ! $DRY_RUN && [ "${XDG_CURRENT_DESKTOP:-}" = "KDE" ]; then
+        if command -v kbuildsycoca6 >/dev/null 2>&1; then
+            kbuildsycoca6 >/dev/null 2>&1 || true
+        fi
+        kwin_reconfigure
+        reload_win11_kwin_script
+        if ! apply_shortcuts_live; then
+            apply_shortcuts_file_merge
+        fi
         if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f "$WALLPAPER_DEST/1361265.png" ]; then
             plasma-apply-wallpaperimage "$WALLPAPER_DEST/1361265.png" >/dev/null 2>&1 || true
         fi
-        if command -v qdbus6 >/dev/null 2>&1; then
-            qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
-        elif command -v gdbus >/dev/null 2>&1; then
-            gdbus call --session --dest org.kde.KWin --object-path /KWin --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
-        fi
-        log "KDE config applied. Log out and back in to reload all panel, applet, and shortcut changes."
+        log "KDE config and shortcuts applied live. Log out and back in to reload panel/applet theme changes."
     else
+        apply_shortcuts_file_merge
         log "KDE config installed."
     fi
 }
 
 do_save() {
     log "Snapshotting live KDE settings into $KDE_DIR..."
-    mkdir -p "$CONFIG_SRC" "$PLASMOID_SRC" "$WALLPAPER_SRC"
+    mkdir -p "$CONFIG_SRC" "$PLASMOID_SRC" "$KWINSCRIPT_SRC" "$WALLPAPER_SRC"
 
     local entry src_name dst_path
     for entry in "${CONFIG_MAP[@]}"; do
@@ -260,9 +600,11 @@ do_save() {
         fi
     done
 
-    if [ -f "$HOME/.config/kcminputrc" ]; then
-        cp "$HOME/.config/kcminputrc" "$CONFIG_SRC/kcminputrc"
-    fi
+    for f in kwinrc kglobalshortcutsrc kcminputrc; do
+        if [ -f "$HOME/.config/$f" ]; then
+            cp "$HOME/.config/$f" "$CONFIG_SRC/$f"
+        fi
+    done
 
     if command -v dconf >/dev/null 2>&1; then
         dconf dump /org/gnome/desktop/ > "$CONFIG_SRC/gtk-dconf.ini"
@@ -290,11 +632,21 @@ do_save() {
     fi
 
     if [ -d "$KWINSCRIPT_DEST" ]; then
-        mkdir -p "$KWINSCRIPT_SRC"
         rm -rf "${KWINSCRIPT_SRC:?}"/*
         for script in "$KWINSCRIPT_DEST"/*; do
             [ -d "$script" ] || continue
             cp -a "$script" "$KWINSCRIPT_SRC"/
+        done
+    fi
+
+    if [ -d "$APPS_SRC" ]; then
+        for entry in "$APPS_SRC"/*.desktop; do
+            [ -f "$entry" ] || continue
+            local name
+            name="$(basename "$entry")"
+            if [ -f "$APPS_DEST/$name" ]; then
+                cp "$APPS_DEST/$name" "$APPS_SRC/$name"
+            fi
         done
     fi
 

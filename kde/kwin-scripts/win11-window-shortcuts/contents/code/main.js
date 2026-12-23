@@ -189,6 +189,26 @@ function win11ShiftDown() {
     }
 }
 
+function win11CreateDesktop() {
+    const pos = workspace.desktops.length;
+    workspace.createDesktop(pos, "");
+    const desktops = workspace.desktops;
+    if (desktops.length > pos) {
+        workspace.currentDesktop = desktops[pos];
+    }
+}
+
+function win11CloseDesktop() {
+    const desktops = workspace.desktops;
+    if (desktops.length <= 1) return;
+
+    const current = workspace.currentDesktop;
+    const idx = desktops.indexOf(current);
+    const target = desktops[idx > 0 ? idx - 1 : 1];
+    workspace.currentDesktop = target;
+    workspace.removeDesktop(current);
+}
+
 registerShortcut(
     "Win11WindowUp",
     "Windows 11: Maximize or Snap Up",
@@ -206,4 +226,16 @@ registerShortcut(
     "Windows 11: Restore Vertically or Minimize",
     "Meta+Shift+Down",
     win11ShiftDown
+);
+registerShortcut(
+    "Win11CreateDesktop",
+    "Windows 11: Create Virtual Desktop",
+    "Meta+Ctrl+D",
+    win11CreateDesktop
+);
+registerShortcut(
+    "Win11CloseDesktop",
+    "Windows 11: Close Current Virtual Desktop",
+    "Meta+Ctrl+F4",
+    win11CloseDesktop
 );

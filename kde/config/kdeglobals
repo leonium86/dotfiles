@@ -139,7 +139,7 @@ TerminalService=kitty.desktop
 
 [KDE]
 AnimationDurationFactor=0
-LookAndFeelPackage=org.fedoraproject.fedoradark.desktop
+LookAndFeelPackage=org.kde.breezedark.desktop
 contrast=4
 frameContrast=0.2
 

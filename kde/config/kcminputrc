@@ -1,4 +1,9 @@
+[Libinput][1739][0][Synaptics TM3276-022]
+NaturalScroll=true
+PointerAcceleration=1.000
+PointerAccelerationProfile=1
+
 [Libinput][2][7][SynPS/2 Synaptics TouchPad]
 NaturalScroll=true
-PointerAcceleration=0.400
+PointerAcceleration=1.000
 PointerAccelerationProfile=1

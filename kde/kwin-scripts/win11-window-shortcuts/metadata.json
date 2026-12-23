@@ -6,12 +6,12 @@
                 "Name": "Local Customization"
             }
         ],
-        "Description": "Windows 11-style Meta+Up, Meta+Down, and Meta+Shift+Down window snapping, maximizing, restoring, and minimizing.",
+        "Description": "Windows 11-style Meta+Up, Meta+Down, Meta+Shift+Down window snapping and Meta+Ctrl+D / Meta+Ctrl+F4 virtual desktop shortcuts.",
         "Icon": "preferences-system-windows-script-test",
         "Id": "win11-window-shortcuts",
         "License": "MIT",
         "Name": "Windows 11 Window Shortcuts",
-        "Version": "1.0"
+        "Version": "1.1"
     },
     "X-Plasma-API": "javascript"
 }

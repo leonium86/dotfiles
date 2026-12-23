@@ -115,6 +115,8 @@ Walk Through Windows of Current Application=Alt+`\tMeta+`,Alt+`\tMeta+`,Walk Thr
 Walk Through Windows of Current Application (Reverse)=Alt+~\tMeta+~,Alt+~\tMeta+~,Walk Through Windows of Current Application (Reverse)
 Walk Through Windows of Current Application Alternative=none,none,Walk Through Windows of Current Application Alternative
 Walk Through Windows of Current Application Alternative (Reverse)=none,none,Walk Through Windows of Current Application Alternative (Reverse)
+Win11CloseDesktop=Meta+Ctrl+F4,none,Windows 11: Close Current Virtual Desktop
+Win11CreateDesktop=Meta+Ctrl+D,none,Windows 11: Create Virtual Desktop
 Win11WindowDown=Meta+Down,none,Windows 11: Restore\\, Snap Down\\, or Minimize
 Win11WindowShiftDown=Meta+Shift+Down,none,Windows 11: Restore Vertically or Minimize
 Win11WindowUp=Meta+Up,none,Windows 11: Maximize or Snap Up
@@ -306,8 +308,19 @@ switch to next activity=none,none,Switch to Next Activity
 switch to previous activity=none,none,Switch to Previous Activity
 toggle do not disturb=none,none,Toggle do not disturb
 
+[services][btop.desktop]
+_launch=Ctrl+Shift+Esc
+
 [services][kitty.desktop]
 _launch=Ctrl+Alt+T
 
 [services][org.kde.konsole.desktop]
 _launch=none
+
+[services][org.kde.krunner.desktop]
+_launch=Alt+Space\tAlt+F2\tSearch\tMeta+R
+
+[services][org.kde.spectacle.desktop]
+RecordRegion=Meta+Shift+R
+RectangularRegionScreenShot=Meta+Shift+S\tMeta+Shift+Print
+_launch=Print
