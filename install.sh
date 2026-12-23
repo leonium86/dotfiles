@@ -7,6 +7,7 @@
 #   ./install.sh --with-kde     # Also apply KDE Plasma preferences, plasmoids & wallpapers
 #   ./install.sh --with-x220    # Also install ThinkPad X220 fan control daemon & Plasma widgets
 #   ./install.sh --with-x270    # Also install ThinkPad X270 battery/BD-PROCHOT/backlight fixes
+#   ./install.sh --with-t480    # Also install ThinkPad T480 safe fan control & temp monitor
 #   ./install.sh --links-only   # Only symlink configs (skip packages, font, gdrive, chsh)
 #   ./install.sh --no-packages  # Skip package manager installs
 #   ./install.sh --no-font      # Skip Nerd Font download
@@ -31,6 +32,7 @@ DO_SHELL=true
 DO_KDE=false
 DO_X220=false
 DO_X270=false
+DO_T480=false
 DRY_RUN=false
 
 for arg in "$@"; do
@@ -48,9 +50,10 @@ for arg in "$@"; do
         --with-kde)    DO_KDE=true ;;
         --with-x220)   DO_X220=true ;;
         --with-x270)   DO_X270=true ;;
+        --with-t480)   DO_T480=true ;;
         --dry-run)     DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,18p' "$0"
+            sed -n '2,20p' "$0"
             exit 0
             ;;
         *)
@@ -281,6 +284,13 @@ if $DO_X270; then
     else
         "$DOTFILES_DIR/x270/setup-x270.sh"
     fi
+fi
+
+if $DO_T480; then
+    t480_args=()
+    $DO_PACKAGES || t480_args+=(--no-packages)
+    $DRY_RUN     && t480_args+=(--dry-run)
+    "$DOTFILES_DIR/t480/setup-t480.sh" "${t480_args[@]}"
 fi
 
 log "Done! Restart Kitty (or run 'exec fish') to see your setup."

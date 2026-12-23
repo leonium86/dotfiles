@@ -1,6 +1,6 @@
 # Dotfiles — Leonium's Personal dotfiles
 
-Portable Linux terminal rice (**Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, and optional **ThinkPad X220 / X270** hardware scripts.
+Portable Linux terminal rice (**Kitty + Fish + Starship + Fastfetch + bat + btop + JetBrainsMono Nerd Font**), credential-free **Google Drive (`rclone`)** integration for Nautilus & Dolphin, and optional **ThinkPad X220 / X270 / T480** hardware scripts.
 
 Supports **Fedora (`dnf`)**, **Arch (`pacman`)**, **Ubuntu/Debian (`apt`)**, and **openSUSE (`zypper`)**.
 
@@ -32,6 +32,12 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-kde --with-x270
 ```
 
+### Fedora KDE + ThinkPad T480 Install
+
+```bash
+git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/install.sh --with-kde --with-t480
+```
+
 ---
 
 ## Installer Flags
@@ -41,6 +47,7 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 | `--with-kde` | Also run `kde/setup-kde.sh` (KDE Plasma theme, KWin, shortcuts, plasmoids, wallpapers) |
 | `--with-x220` | Also run `x220/setup-x220.sh` (ThinkPad X220 safe fan control daemon, QML D-Bus plugin & Plasma widgets) |
 | `--with-x270` | Also run `x270/setup-x270.sh` (battery monitor, BD PROCHOT fix, backlight udev rule) |
+| `--with-t480` | Also run `t480/setup-t480.sh` (ThinkPad T480 safe fan control daemon, QML D-Bus plugin & tray widget; EC `auto` default) |
 | `--links-only` | Only symlink configs (skips packages, font, Google Drive setup, and `chsh`) |
 | `--no-packages` | Skip package manager installs |
 | `--no-font` | Skip downloading JetBrainsMono Nerd Font |
@@ -80,11 +87,15 @@ dotfiles/
 ├── x220/                            # Optional ThinkPad X220 fan control (enabled via --with-x220)
 │   ├── setup-x220.sh                # X220 deps, Qt6 QML D-Bus plugin, Plasma widgets & daemon installer
 │   └── fancontrol/                  # thinkpad-fand, thinkpad-fanctl, Plasma widgets, RPM spec & tests
-└── x270/                            # Optional ThinkPad X270 scripts (enabled via --with-x270)
-    ├── setup-x270.sh                # X270 extras installer
-    ├── battery-monitor/             # BAT1 <= 30% safety alert service
-    ├── bdprochot/                   # BD PROCHOT MSR boot + sleep/wake disable service
-    └── udev/99-backlight.rules      # Intel backlight udev rule
+├── x270/                            # Optional ThinkPad X270 scripts (enabled via --with-x270)
+│   ├── setup-x270.sh                # X270 extras installer
+│   ├── battery-monitor/             # BAT1 <= 30% safety alert service
+│   ├── bdprochot/                   # BD PROCHOT MSR boot + sleep/wake disable service
+│   └── udev/99-backlight.rules      # Intel backlight udev rule
+└── t480/                            # Optional ThinkPad T480 fan control & temp monitor (--with-t480)
+    ├── README.md                    # T480 commands, uninstall & Thunderbolt NVM check notes
+    ├── setup-t480.sh                # Cross-distro T480 deps, QML plugin, tray widget & daemon installer
+    └── fancontrol/                  # thinkpad-fand, thinkpad-fanctl, Plasma tray widget & unit tests
 ```
 
 ---
@@ -113,7 +124,7 @@ All configs include inline `# Toggle:` comments so features can be adjusted easi
 No OAuth tokens or secrets are stored in this repository. Instead, `gdrive/setup-gdrive.sh` configures everything around your own `rclone` login:
 
 1. **Systemd user units** (`~/.config/systemd/user/`):
-   - `rclone-gdrive.service` mounts `gdrive:` at `~/GoogleDrive` using `--vfs-cache-mode full` (5G max cache, 24h max age) and stops cleanly via `fusermount3`/`fusermount`. Uses `ConditionPathExists=%h/.config/rclone/rclone.conf` so it never crash-loops before you log in.
+   - `rclone-gdrive.service` mounts `gdrive:` at `~/GoogleDrive` using `--vfs-cache-mode full` (5G max cache, 24h max age, `--dir-cache-time 24h --poll-interval 15s`) and stops cleanly via `fusermount3`/`fusermount`. Uses `ConditionPathExists=%h/.config/rclone/rclone.conf` so it never crash-loops before you log in.
    - `rclone-gdrive.path` watches `~/.config/rclone/rclone.conf` and automatically starts `rclone-gdrive.service` as soon as Google auth is completed.
 2. **File manager sidebar bookmarks**:
    - **Nautilus / GTK**: appends `file://$HOME/GoogleDrive Google Drive` to `~/.config/gtk-3.0/bookmarks`.
@@ -134,6 +145,8 @@ Once browser authentication finishes, `rclone-gdrive.path` automatically mounts 
 systemctl --user status rclone-gdrive.service rclone-gdrive.path
 systemctl --user restart rclone-gdrive.service
 ```
+
+> **Tip (performance):** rclone's shared Google Drive `client_id` frequently hits `403 RATE_LIMIT_EXCEEDED` slowdowns. Creating your own Google Cloud Desktop OAuth `client_id`/`client_secret` (see [rclone docs](https://rclone.org/drive/#making-your-own-client-id)) and applying it locally avoids global rate limits—never commit credentials to this repo.
 
 ---
 
@@ -160,6 +173,16 @@ Only installed when passing `--with-x270` (or running `./x270/setup-x270.sh` dir
   - Installs `/usr/local/bin/bdprochot`, `disable-bdprochot.service` (boot), and `/usr/lib/systemd/system-sleep/disable-bdprochot.sh` (resume from suspend) via `sudo` to prevent false CPU throttling.
 - **Backlight Udev Rule** (`x270/udev/99-backlight.rules`):
   - Installs `/etc/udev/rules.d/99-backlight.rules` (`SUBSYSTEM=="backlight", ENV{ID_BACKLIGHT_CLAMP}="100%"`) and reloads udev rules.
+
+---
+
+## ThinkPad T480 Fan Control & Temp Monitor (`t480/`, Opt-In)
+
+Only installed when passing `--with-t480` (or running `./t480/setup-t480.sh` directly). See [`t480/README.md`](t480/README.md) for full commands and hardware notes:
+
+- **Standard T480 defaults:** `default_mode` is `auto` (EC firmware control; zero writes to `/proc/acpi/ibm/fan` until switched). No `tuned-ppd`/power-profile coupling, sleep-mode, CPU governor, RAPL, undervolt, BD-PROCHOT, or battery-threshold changes.
+- **Daemon & CLI** (`t480/fancontrol/`): installs `thinkpad-fand`, `thinkpad-fanctl`, PolicyKit/D-Bus policies, `fan_control=1` modprobe rule, and i5-8250U safety fallbacks (`85°C` → EC `auto`, recovers at `77°C`).
+- **Plasma 6 Tray Widget:** builds the Qt6 QML D-Bus plugin (`libthinkpadfanqml.so`) and installs `org.thinkpad.plasma.t480fan` while leaving KDE's stock Power & Battery widget untouched.
 
 ---
 
