@@ -1,6 +1,6 @@
 # ╔═════════════════════════════════════════════════════════════════╗
 # ║                      BAT CONFIGURATION                          ║
-# ║             Theme: Deep Pine & Luminous Teal (Rice)             ║
+# ║           Theme: Hololive VTuber (ANSI Palette Synced)          ║
 # ╚═════════════════════════════════════════════════════════════════╝
 # Uses Kitty's ANSI palette ("ansi") so colors stay consistent with your terminal.
 # Toggle: run `bat --list-themes` to pick another theme (e.g. "TwoDark", "Nord").

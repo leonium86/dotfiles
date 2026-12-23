@@ -24,6 +24,8 @@
 	ui = auto
 
 [include]
+	path = ~/.config/dotfiles-theme/gitconfig
+[include]
 	path = ~/.gitconfig.local
 [credential "https://github.com"]
 	helper = 

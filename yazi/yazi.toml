@@ -1,0 +1,28 @@
+# ╔═════════════════════════════════════════════════════════════════╗
+# ║                    YAZI FILE MANAGER CONFIG                     ║
+# ║            Colors loaded from ~/.config/yazi/theme.toml         ║
+# ╚═════════════════════════════════════════════════════════════════╝
+
+[manager]
+ratio          = [1, 3, 4]
+sort_by        = "alphabetical"
+sort_sensitive = false
+sort_reverse   = false
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = true
+show_symlink   = true
+scrolloff      = 5
+
+[preview]
+wrap            = "no"
+tab_size        = 4
+max_width       = 1000
+max_height      = 1000
+image_filter    = "triangle"
+image_quality   = 75
+
+[opener]
+edit = [
+    { run = '${EDITOR:-nano} "$@"', block = true, desc = "Edit" },
+]

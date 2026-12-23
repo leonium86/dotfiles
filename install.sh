@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Deep Pine & Luminous Teal — Cross-Distro Dotfiles Installer
+# Hololive VTuber Themes — Cross-Distro Dotfiles Installer
 # =============================================================================
 # Usage:
 #   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + libreoffice + shell)
@@ -12,6 +12,8 @@
 #   ./install.sh --no-font        # Skip Nerd Font download
 #   ./install.sh --no-gdrive      # Skip Google Drive rclone setup
 #   ./install.sh --no-libreoffice # Skip LibreOffice Microsoft 365 Dark theme & defaults
+#   ./install.sh --theme <name>   # Select Hololive VTuber theme non-interactively (e.g. suisei, gura, fauna)
+#   ./install.sh --no-theme       # Skip interactive Hololive VTuber theme picker
 #   ./install.sh --no-shell       # Skip changing default login shell
 #   ./install.sh --dry-run        # Preview actions without making changes
 #
@@ -30,12 +32,15 @@ DO_LINKS=true
 DO_GDRIVE=true
 DO_LIBREOFFICE=true
 DO_SHELL=true
+DO_THEME=true
+THEME_CHOICE=""
 DO_KDE=false
 DO_FANCONTROL=false
 DO_X270=false
 DRY_RUN=false
 
-for arg in "$@"; do
+while [ "$#" -gt 0 ]; do
+    arg="$1"
     case "$arg" in
         --links-only)
             DO_PACKAGES=false
@@ -49,12 +54,22 @@ for arg in "$@"; do
         --no-gdrive)       DO_GDRIVE=false ;;
         --no-libreoffice)  DO_LIBREOFFICE=false ;;
         --no-shell)        DO_SHELL=false ;;
+        --no-theme)        DO_THEME=false ;;
+        --theme)
+            if [ "$#" -lt 2 ]; then
+                echo "Missing value for --theme" >&2
+                exit 1
+            fi
+            THEME_CHOICE="$2"
+            shift
+            ;;
+        --theme=*)         THEME_CHOICE="${arg#*=}" ;;
         --with-kde)        DO_KDE=true ;;
         --with-fancontrol|--with-t480) DO_FANCONTROL=true ;;
         --with-x270)       DO_X270=true ;;
         --dry-run)         DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,21p' "$0"
+            sed -n '2,23p' "$0"
             exit 0
             ;;
         *)
@@ -62,6 +77,7 @@ for arg in "$@"; do
             exit 1
             ;;
     esac
+    shift
 done
 
 log()  { printf "\033[1;36m==>\033[0m %s\n" "$*"; }
@@ -115,18 +131,20 @@ install_packages() {
 
     case "$pm" in
         dnf)
-            run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 || true
+            run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 tmux ripgrep fd-find jq git-delta || true
+            run sudo dnf install -y lazygit yazi 2>/dev/null || true
             ;;
         pacman)
-            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship rclone fuse3
+            run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship rclone fuse3 tmux ripgrep fd jq git-delta lazygit yazi
             ;;
         apt)
             run sudo apt-get update
-            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf rclone fuse3 || true
-            run sudo apt-get install -y eza zoxide fastfetch 2>/dev/null || true
+            run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf rclone fuse3 tmux ripgrep fd-find jq git-delta || true
+            run sudo apt-get install -y eza zoxide fastfetch lazygit yazi 2>/dev/null || true
             ;;
         zypper)
-            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 || true
+            run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 tmux ripgrep fd jq git-delta || true
+            run sudo zypper --non-interactive install lazygit yazi 2>/dev/null || true
             ;;
     esac
 
@@ -213,9 +231,29 @@ link_configs() {
     link_file "$DOTFILES_DIR/fastfetch/config.jsonc"       "$HOME/.config/fastfetch/config.jsonc"
     link_file "$DOTFILES_DIR/bat/config"                   "$HOME/.config/bat/config"
     link_file "$DOTFILES_DIR/btop/btop.conf"               "$HOME/.config/btop/btop.conf"
-    link_file "$DOTFILES_DIR/btop/themes/pine-teal.theme"  "$HOME/.config/btop/themes/pine-teal.theme"
     link_file "$DOTFILES_DIR/nano/nanorc"                  "$HOME/.config/nano/nanorc"
     link_file "$DOTFILES_DIR/git/gitconfig"                "$HOME/.config/git/config"
+    link_file "$DOTFILES_DIR/tmux/tmux.conf"               "$HOME/.config/tmux/tmux.conf"
+    link_file "$DOTFILES_DIR/yazi/yazi.toml"               "$HOME/.config/yazi/yazi.toml"
+    link_file "$DOTFILES_DIR/gh/config.yml"                "$HOME/.config/gh/config.yml"
+}
+
+# -----------------------------------------------------------------------------
+# 4b. Select & apply Hololive VTuber color theme
+# -----------------------------------------------------------------------------
+apply_theme() {
+    local theme_script="$DOTFILES_DIR/themes/apply-theme.sh"
+    [ -x "$theme_script" ] || return 0
+
+    local theme_args=()
+    $DRY_RUN && theme_args+=(--dry-run)
+    if [ -n "$THEME_CHOICE" ]; then
+        theme_args+=("$THEME_CHOICE")
+    elif $DRY_RUN || [ ! -t 0 ]; then
+        theme_args+=(fauna)
+    fi
+
+    "$theme_script" "${theme_args[@]}"
 }
 
 # -----------------------------------------------------------------------------
@@ -253,6 +291,7 @@ set_default_shell() {
 $DO_PACKAGES && install_packages
 $DO_FONT     && install_font
 $DO_LINKS    && link_configs
+$DO_THEME    && apply_theme
 
 if $DO_GDRIVE; then
     if $DRY_RUN; then

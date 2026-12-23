@@ -1,0 +1,12 @@
+# Portable GitHub CLI defaults (no tokens or personal credentials)
+version: 1
+git_protocol: https
+editor: nano
+prompt: enabled
+prefer_editor_prompt: disabled
+pager: bat --style=plain --paging=never
+aliases:
+    co: pr checkout
+clipboard: enabled
+color_labels: disabled
+spinner: enabled
