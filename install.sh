@@ -5,6 +5,7 @@
 # Usage:
 #   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + libreoffice + shell)
 #   ./install.sh --with-kde       # Also apply KDE Plasma preferences, plasmoids & wallpapers
+#   ./install.sh --with-inputactions # Also build & install InputActions KWin plugin (implies --with-kde)
 #   ./install.sh --with-fancontrol # Also install shared ThinkPad fan control & temp monitor (alias: --with-t480)
 #   ./install.sh --with-x270      # Also install shared fan control + ThinkPad X270 extras
 #   ./install.sh --links-only     # Only symlink configs (skip packages, font, gdrive, libreoffice, chsh)
@@ -35,6 +36,7 @@ DO_SHELL=true
 DO_THEME=true
 THEME_CHOICE=""
 DO_KDE=false
+DO_INPUTACTIONS=false
 DO_FANCONTROL=false
 DO_X270=false
 DRY_RUN=false
@@ -64,12 +66,13 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --theme=*)         THEME_CHOICE="${arg#*=}" ;;
-        --with-kde)        DO_KDE=true ;;
+        --with-kde)          DO_KDE=true ;;
+        --with-inputactions) DO_KDE=true; DO_INPUTACTIONS=true ;;
         --with-fancontrol|--with-t480) DO_FANCONTROL=true ;;
         --with-x270)       DO_X270=true ;;
         --dry-run)         DRY_RUN=true ;;
         -h|--help)
-            sed -n '2,23p' "$0"
+            sed -n '2,24p' "$0"
             exit 0
             ;;
         *)
@@ -311,11 +314,11 @@ fi
 $DO_SHELL    && set_default_shell
 
 if $DO_KDE; then
-    if $DRY_RUN; then
-        "$DOTFILES_DIR/kde/setup-kde.sh" --dry-run
-    else
-        "$DOTFILES_DIR/kde/setup-kde.sh"
-    fi
+    kde_args=()
+    $DO_INPUTACTIONS && kde_args+=(--with-inputactions)
+    $DO_PACKAGES     || kde_args+=(--no-packages)
+    $DRY_RUN         && kde_args+=(--dry-run)
+    "$DOTFILES_DIR/kde/setup-kde.sh" "${kde_args[@]}"
 fi
 
 if $DO_FANCONTROL && ! $DO_X270; then

@@ -3,9 +3,11 @@
 # Portable KDE Plasma 6 Preferences & Assets Setup
 # =============================================================================
 # Usage:
-#   ./kde/setup-kde.sh            # Apply saved KDE configs, scripts, plasmoids & wallpapers
-#   ./kde/setup-kde.sh --save     # Snapshot current live KDE settings back into repo
-#   ./kde/setup-kde.sh --dry-run  # Preview install actions without making changes
+#   ./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids & wallpapers
+#   ./kde/setup-kde.sh --with-inputactions # Also build & install InputActions KWin plugin (latest stable)
+#   ./kde/setup-kde.sh --no-packages       # Skip package installs (used with --with-inputactions)
+#   ./kde/setup-kde.sh --save              # Snapshot current live KDE settings back into repo
+#   ./kde/setup-kde.sh --dry-run           # Preview install actions without making changes
 # =============================================================================
 
 set -euo pipefail
@@ -27,13 +29,17 @@ APPS_DEST="$HOME/.local/share/applications"
 
 MODE="install"
 DRY_RUN=false
+DO_INPUTACTIONS=false
+DO_PACKAGES=true
 
 for arg in "$@"; do
     case "$arg" in
-        --dry-run) DRY_RUN=true ;;
-        --save)    MODE="save" ;;
+        --dry-run)           DRY_RUN=true ;;
+        --with-inputactions) DO_INPUTACTIONS=true ;;
+        --no-packages)       DO_PACKAGES=false ;;
+        --save)              MODE="save" ;;
         -h|--help)
-            sed -n '2,9p' "$0"
+            sed -n '2,11p' "$0"
             exit 0
             ;;
         *)
@@ -123,6 +129,7 @@ prefs = {
     "NaturalScroll": "true",
     "PointerAcceleration": "1.000",
     "PointerAccelerationProfile": "1",
+    "TapToClick": "true",
 }
 
 with open(path, "r", encoding="utf-8") as f:
@@ -576,7 +583,74 @@ apply_plasmalogin_wallpaper() {
     return 1
 }
 
+install_inputactions() {
+    if command -v inputactions >/dev/null 2>&1 && (
+        [ -f /usr/lib64/qt6/plugins/kwin/effects/plugins/kwin_gestures.so ] ||
+        [ -f /usr/lib/qt6/plugins/kwin/effects/plugins/kwin_gestures.so ] ||
+        [ -f /usr/lib/x86_64-linux-gnu/qt6/plugins/kwin/effects/plugins/kwin_gestures.so ]
+    ); then
+        log "InputActions KWin plugin already installed."
+        return 0
+    fi
+
+    log "Installing InputActions (latest stable) for KWin Wayland..."
+
+    if $DO_PACKAGES; then
+        if command -v dnf >/dev/null 2>&1; then
+            run sudo dnf install -y \
+                git cmake extra-cmake-modules gcc-g++ qt6-qtbase-devel kwin-devel \
+                kf6-ki18n-devel kf6-kguiaddons-devel kf6-kcmutils-devel kf6-kconfigwidgets-devel \
+                qt6-qtbase qt6-qtdeclarative-devel kf6-kguiaddons kf6-ki18n wayland-devel \
+                yaml-cpp yaml-cpp-devel libepoxy-devel libevdev libevdev-devel libdrm-devel \
+                cli11-devel layer-shell-qt-devel
+        elif command -v pacman >/dev/null 2>&1; then
+            run sudo pacman -Sy --needed --noconfirm \
+                base-devel git extra-cmake-modules qt6-declarative qt6-tools kwin \
+                yaml-cpp libevdev cli11 vulkan-headers layer-shell-qt
+        elif command -v apt-get >/dev/null 2>&1; then
+            run sudo apt-get update
+            run sudo apt-get install -y \
+                git cmake g++ extra-cmake-modules qt6-declarative-dev qt6-tools-dev \
+                kwin-wayland kwin-dev libkf6configwidgets-dev gettext libkf6kcmutils-dev \
+                libyaml-cpp-dev libxkbcommon-dev pkg-config libevdev-dev libdrm-dev \
+                libcli11-dev liblayershellqtinterface-dev
+        elif command -v zypper >/dev/null 2>&1; then
+            run sudo zypper --non-interactive install \
+                git cmake-full gcc-c++ kf6-extra-cmake-modules kf6-kguiaddons-devel \
+                kf6-kconfigwidgets-devel kf6-ki18n-devel kf6-kcmutils-devel qt6-declarative-devel \
+                "cmake(KF6I18n)" "cmake(KF6KCMUtils)" "cmake(KF6WindowSystem)" \
+                "cmake(Qt6Core)" "cmake(Qt6DBus)" "cmake(Qt6OpenGLWidgets)" \
+                "cmake(Qt6Quick)" "cmake(Qt6Widgets)" \
+                libepoxy-devel kwin6-devel yaml-cpp-devel libxkbcommon-devel \
+                libevdev-devel cli11-devel "cmake(LayerShellQt)"
+        else
+            warn "Unsupported package manager; install InputActions build dependencies manually first."
+        fi
+    fi
+
+    if $DRY_RUN; then
+        echo "  [dry-run] download InputActions/installer -> run --ctl --kwin --overlay --latest-stable"
+        echo "  [dry-run] remove temporary installer script & ~/.local/share/inputactions-installer"
+        return 0
+    fi
+
+    local tmp_installer rc=0
+    tmp_installer="$(mktemp /tmp/inputactions-installer-XXXXXX.sh)"
+    (
+        set -euo pipefail
+        curl -fsSL -o "$tmp_installer" "https://raw.githubusercontent.com/InputActions/installer/refs/heads/main/install.sh"
+        bash "$tmp_installer" --ctl --kwin --overlay --latest-stable
+    ) || rc=$?
+    rm -f "$tmp_installer"
+    rm -rf "$HOME/.local/share/inputactions-installer"
+    return "$rc"
+}
+
 do_install() {
+    if $DO_INPUTACTIONS; then
+        install_inputactions
+    fi
+
     log "Installing KDE wallpapers to $WALLPAPER_DEST..."
     run mkdir -p "$WALLPAPER_DEST"
     for img in "$WALLPAPER_SRC"/*; do

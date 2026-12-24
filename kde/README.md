@@ -5,10 +5,12 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 ## Usage
 
 ```bash
-./kde/setup-kde.sh            # Apply saved KDE configs, scripts, plasmoids & wallpapers
-./kde/setup-kde.sh --save     # Snapshot current live KDE settings back into repo
-./kde/setup-kde.sh --dry-run  # Preview install actions without making changes
-./kde/setup-kde.sh --help     # Show usage help
+./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids & wallpapers
+./kde/setup-kde.sh --with-inputactions # Also build & install InputActions KWin plugin (latest stable)
+./kde/setup-kde.sh --no-packages       # Skip package installs (used with --with-inputactions)
+./kde/setup-kde.sh --save              # Snapshot current live KDE settings back into repo
+./kde/setup-kde.sh --dry-run           # Preview install actions without making changes
+./kde/setup-kde.sh --help              # Show usage help
 ```
 
 > Existing files at target paths are backed up with a `.bak.<timestamp>` suffix before being replaced or merged. On live KDE sessions, Windows 11 shortcuts and KWin scripts are applied immediately via D-Bus (`org.kde.KGlobalAccel` / `org.kde.KWin`); log out and back in to reload panel/applet theme changes.
@@ -29,7 +31,7 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 
 - **Appearance:** Breeze Dark Look & Feel, `AnimationDurationFactor=0`, Kitty as default terminal (`TerminalApplication=kitty`), matching dark GTK/`dconf` settings.
 - **Window behavior:** `FocusFollowsMouse` (800 ms delay), `FocusStealingPreventionLevel=2`, Dim Inactive effect (strength 50), and custom 3-column tiling layout.
-- **Panel & input:** Translucent auto-hide floating bottom panel (thickness 34) with launcher/network/thermal widgets; Dolphin menubar hidden; `Ctrl+Alt+T` opens Kitty; touchpad natural scroll & acceleration (`1.000`) applied **in-place** so device-specific hardware IDs remain portable.
+- **Panel & input:** Translucent auto-hide floating bottom panel (thickness 34) with launcher/network/thermal widgets; Dolphin menubar hidden; `Ctrl+Alt+T` opens Kitty; touchpad natural scroll, tap-to-click, & acceleration (`1.000`) applied **in-place** so device-specific hardware IDs remain portable.
 
 ## Windows 11 Shortcut Parity
 
@@ -58,12 +60,14 @@ Powered by [InputActions](https://github.com/InputActions/kwin) (`kwin_gestures`
 | **3- or 4-finger swipe up** | Restores windows if on Show Desktop; otherwise opens Overview / Task View (`win11-vertical-swipe`) |
 | **3- or 4-finger swipe down** | Closes Overview back to windows if open; otherwise shows Desktop (`win11-vertical-swipe`) |
 | **3-finger swipe left / right** | Interactive `Alt+Tab` app switcher |
-| **3-finger tap** | KRunner search *(requires Tap-to-Click enabled)* |
+| **3-finger tap** | KRunner search *(Tap-to-Click enabled by `setup-kde.sh`)* |
 | **4-finger swipe left / right** | Next / previous virtual desktop *(natural scroll direction)* |
 
 > Emergency suspend: hold `Backspace + Space + Enter` for 2 seconds. Validate anytime with `inputactions config issues`.
 
-To install `InputActions` on Fedora with Plasma 6.8+ (uses the official installer because third-party Copr builds can lag behind KWin ABI changes):
+Install automatically with **`./install.sh --with-inputactions`** (implies `--with-kde`) or **`./kde/setup-kde.sh --with-inputactions`**. Supports Fedora (`dnf`), Arch (`pacman`), Debian/Ubuntu (`apt-get`), and openSUSE (`zypper`), builds the latest stable release via the official [InputActions installer](https://github.com/InputActions/installer) (avoiding lagging third-party Copr builds on Plasma 6.8+), and cleans up temporary build files afterwards.
+
+Manual Fedora install (if preferred):
 
 ```bash
 sudo dnf install git cmake extra-cmake-modules gcc-g++ qt6-qtbase-devel kwin-devel \

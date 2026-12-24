@@ -2,8 +2,10 @@
 NaturalScroll=true
 PointerAcceleration=1.000
 PointerAccelerationProfile=1
+TapToClick=true
 
 [Libinput][2][7][SynPS/2 Synaptics TouchPad]
 NaturalScroll=true
 PointerAcceleration=1.000
 PointerAccelerationProfile=1
+TapToClick=true
