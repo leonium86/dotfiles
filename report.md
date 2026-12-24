@@ -73,3 +73,79 @@
 ### Pending Manual Actions (User)
 - ~~**`lazygit`:**~~ Installed and verified (`0.68.0`, `/usr/bin/lazygit`, `rpm -V lazygit` clean).
 - **Google Drive (`rclone`):** Deferred by user; connect anytime with `rclone config create gdrive drive scope=drive`.
+- **Git identity:** `~/.gitconfig.local` not set on this machine yet — add `[user]` `name`/`email` locally when ready.
+
+---
+
+## Compiled Module Notes (from Folder READMEs)
+
+> No standalone `report*` or `notes*` files exist in any subfolder or git history (only module `README.md` files). All key operational notes, defaults, and gotchas from those READMEs are compiled below.
+
+### `themes/` — Hololive VTuber Theme Switcher ([`themes/README.md`](themes/README.md))
+- 8 themes (`fauna` default, `suisei`, `gura`, `calli`, `ina`, `miko`, `pekora`, `kronii`).
+- Generated theme files live under `~/.config/dotfiles-theme/`, `~/.config/btop/themes/hololive-active.theme`, and `~/.config/yazi/theme.toml` so switching themes (`theme <id>`) never dirties `git status`.
+- On KDE Plasma 6, also updates desktop wallpaper (`plasma-apply-wallpaperimage`), lock screen (`kscreenlockerrc` `Image` & `PreviewImage`), and Plasma Login screen (`/etc/plasmalogin.conf` + `/var/lib/plasmalogin/wallpapers/`, using `sudo` when available). Skip with `--no-wallpaper`.
+- Adding a new palette: copy a file in `themes/palettes/`, edit hex values/metadata, and add its ID to `THEME_ORDER` in `themes/apply-theme.sh`.
+
+### `kde/` — KDE Plasma 6 & InputActions ([`kde/README.md`](kde/README.md))
+- **`kwinrc` and `kglobalshortcutsrc` are safe-merged** so monitor `[Tiling]` UUIDs and `switch-to-activity-<uuid>` entries stay intact.
+- **Touchpad prefs** (`NaturalScroll`, `TapToClick`, `PointerAcceleration=1.000`) are applied **in-place** inside existing TouchPad sections so device hardware IDs remain portable.
+- **`./kde/setup-kde.sh --save`** skips `org.thinkpad.plasma.*` widgets (managed solely by `thinkpad/fancontrol/`) and only snapshots `.desktop` files already tracked in `kde/applications/`.
+- **InputActions (`kwin_gestures`):** Built from official [InputActions installer](https://github.com/InputActions/installer) (`--ctl --kwin --overlay --latest-stable`) to avoid lagging Copr builds on Plasma 6.8+. Temporary installer files are removed afterwards.
+  - Emergency suspend: hold `Backspace + Space + Enter` for 2 seconds.
+  - Validate anytime with `inputactions config issues`.
+- **Win11 shortcuts:** `Meta+Up`/`Down`/`Shift+Down` (`win11-window-shortcuts` KWin script), `Meta+Tab` Overview, `Meta+M` MinimizeAll, `Meta+Z` Tiles Editor, `Meta+Ctrl+D`/`F4` virtual desktops, `Meta+R` KRunner, `Meta+Shift+S` Spectacle snip (`Meta+Shift+R` region recording), `Ctrl+Alt+T` Kitty, `Ctrl+Shift+Esc` `btop++`.
+- **Appearance & behavior:** Breeze Dark, `AnimationDurationFactor=0`, `FocusFollowsMouse` (800 ms), `FocusStealingPreventionLevel=2`, Dim Inactive (50), auto-hide floating bottom panel (thickness 34), Dolphin menubar hidden.
+
+### `gdrive/` — Credential-Free Google Drive Mount ([`gdrive/README.md`](gdrive/README.md))
+- Mounts `gdrive:` → `~/GoogleDrive` via `--vfs-cache-mode full` (5G max cache, 24h max age, 15s poll).
+- `rclone-gdrive.service` uses `ConditionPathExists=%h/.config/rclone/rclone.conf` so it never crash-loops before OAuth login; `rclone-gdrive.path` watches `rclone.conf` and auto-starts on login.
+- **Native Google Docs/Sheets** appear with size `0` (`-1` in `rclone lsf`) — edit those in the browser or save a `.docx`/`.xlsx` copy for LibreOffice.
+- **Rate limits:** Shared rclone `client_id` can hit `403 RATE_LIMIT_EXCEEDED`; optionally apply your own Google Cloud Desktop OAuth `client_id`/`client_secret` locally (never commit credentials).
+
+### `libreoffice/` — Microsoft 365 Dark & Office Defaults ([`libreoffice/README.md`](libreoffice/README.md))
+- **Close LibreOffice before running `setup-libreoffice.sh`** (it overwrites `registrymodifications.xcu` on exit; the script checks for `soffice.bin`).
+- **UI:** `Microsoft365Dark.oxt` (`LibreOfficeTheme=1`, `ApplicationAppearance=2`, `UseOnlyWhiteDocBackground=true`), Tabbed Ribbon (`notebookbar.ui`) across Writer/Calc/Impress/Draw, auto-picked Colibre Dark SVG icons.
+- **Defaults:** `.docx`/`.xlsx`/`.pptx` (`WarnAlienFormat=false`), Writer `Calibri` (11 pt body/list, 14 pt headings via `Carlito`/`Caladea`/`Liberation`), Calc `Excel A1` (`Grammar=2`), 5-min local AutoRecovery (`UserAutoSaveEnabled=false`), local `.bak` backups.
+- **Google Drive fixes:** `UseDocumentOOoLockFile=false` (keeps `UseDocumentSystemFileLocking=true`) and `TempFileNextToLocalFile=false` so no `.~lock.*#` or `.tmp` files pollute Drive. **Avoid editing the same Drive file on two devices at once.**
+- **Revert extension:** `unopkg remove local.libreoffice.Microsoft365Dark`.
+
+### `thinkpad/` & `thinkpad/fancontrol/` — Shared T480 Baseline ([`thinkpad/README.md`](thinkpad/README.md), [`thinkpad/fancontrol/README.md`](thinkpad/fancontrol/README.md))
+- **Design:** Preserves normal ThinkPad behavior — default mode is firmware EC **`auto`** (zero writes to `/proc/acpi/ibm/fan` until changed). **No** `PowerProfiles`/`tuned-ppd` coupling, and **no** sleep-mode, CPU governor, RAPL, undervolt, or battery-threshold changes. Stock KDE Power & Battery widget stays untouched.
+- **Sensors & safety (`/etc/thinkpad-fancontrol/config.json`):** Dynamic `coretemp`/`pch_*`/`acpitz`/`fan1_input` discovery (`iwlwifi*` display-only, excluded from CPU fan control); `restore_manual_on_boot: false`; `emergency_temp_c: 85.0` (recovers at `<= 77.0°C`); `max_sensor_failures: 3`; `PrepareForSleep` + `ExecStopPost` + `SIGTERM`/`SIGINT` restore EC `auto`.
+- **PolicyKit:** `allow_active=yes` for modes and levels `0–7`; `auth_admin_keep` for `disengaged`.
+- **Post-install reload (without reboot):** `sudo modprobe -r thinkpad_acpi && sudo modprobe thinkpad_acpi && sudo systemctl restart thinkpad-fancontrol.service`.
+- **T480 hardware check:** Verify Thunderbolt 3 NVM firmware `>= 20` (`/sys/bus/thunderbolt/devices/0-0/nvm_version`) and manual authorization (`/sys/bus/thunderbolt/devices/domain0/security`).
+- **Uninstall:** `./thinkpad/fancontrol/scripts/uninstall.sh --user` (or `sudo ... --all` / `--all --purge`); also cleans up legacy `org.thinkpad.plasma.t480fan` and `/usr/local/share/doc/thinkpad-t480-fancontrol`.
+
+### `thinkpad/x270/` — X270-Only Extras ([`thinkpad/x270/README.md`](thinkpad/x270/README.md))
+- **`battery-monitor/`:** User systemd service watching external `BAT1` and alerting when discharging at `<= 30%`.
+- **`bdprochot/`:** Disables `BD PROCHOT` immediately, on boot, and after suspend/resume to prevent false CPU throttling (requires `sudo`; CLI: `sudo /usr/local/bin/bdprochot status`).
+- **`udev/99-backlight.rules`:** Sets `ENV{ID_BACKLIGHT_CLAMP}="100%"` for Intel backlight devices.
+
+---
+
+## Earlier Repository History (from `git log`)
+
+| Date | Commit | Summary |
+| :--- | :--- | :--- |
+| 2026-12-25 | `2e38557` | Fix Kitty shortcut, Kickoff duplication, meld InputActions, add yazi fallback & `report.md` |
+| 2026-12-25 | `0169f0f` | Add `--with-inputactions` installer flag and enable `TapToClick` |
+| 2026-12-25 | `a0b6de9` | Add Windows 11-style InputActions touchpad gestures to KDE setup |
+| 2026-12-24 | `8c8a5d9` | Sync Plasma Login screen wallpaper with lock screen on theme switch |
+| 2026-12-24 | `6b57909` | Add compressed Hololive theme wallpapers & wire KDE switching |
+| 2026-12-24 | `26fac95` | Add Hololive VTuber theme switcher, `tmux`/`yazi`/`gh` & cleanup |
+| 2026-12-24 | `ef3aae1` | Safe-merge KDE setup, sync live tweaks & finish Win11 shortcuts (`btop`) |
+| 2026-12-24 | `7b940ec` | Add Windows 11-style KDE window shortcuts & KWin script |
+| 2026-12-23 | `224d6c2` | Polish documentation, add module READMEs & fix script `--help` flags |
+| 2026-12-23 | `e86d384` | Add LibreOffice Microsoft 365 Dark theme, defaults & Google Drive fixes |
+| 2026-12-23 | `383c3a4` | Standardize tree around T480 baseline, remove X220 (`x220/fancontrol/README.md`), share fancontrol with X270 |
+| 2026-12-23 | `810c72f` | Add ThinkPad T480 fan control (`--with-t480`) and sync T480 tweaks |
+| 2026-12-08 | `0e46428` | Add ThinkPad X220 fan control (`--with-x220`, later removed in `383c3a4`) |
+| 2026-12-04 | `de13a62` | Add KDE Plasma 6 setup, portable git/nano configs, and `--with-kde` flag |
+| 2026-11-28 | `fa90985` | Update `README.md` |
+| 2026-11-28 | `69366dc` | Reorganize `README.md` with full repo layout, flags, `gdrive`, and `x270` docs |
+| 2026-11-28 | `5b5cc44` | Add credential-free rclone Google Drive setup for Nautilus and Dolphin |
+| 2026-11-28 | `ce91e54` | Rename thinkpad extras to model-specific `x270` |
+| 2026-11-28 | `395bcbf` | Add `bat`, `btop` (pine-teal theme), and optional ThinkPad extras |
+| 2026-11-28 | `eeeee38` | Initial dotfiles setup (Deep Pine & Luminous Teal) |
