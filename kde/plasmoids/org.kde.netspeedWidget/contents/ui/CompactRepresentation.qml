@@ -168,6 +168,7 @@ Item {
 
     Loader {
         id: 'launcher'
+        active: launchApplicationEnabled
         source: 'Launcher.qml'
     }
 

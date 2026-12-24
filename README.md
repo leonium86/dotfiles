@@ -40,8 +40,9 @@ git clone https://github.com/leonium86/dotfiles.git ~/dotfiles && ~/dotfiles/ins
 
 | Flag | Description |
 | :--- | :--- |
-| `--with-kde` | Also run [`kde/setup-kde.sh`](kde/README.md) (KDE Plasma 6 theme, KWin, shortcuts, plasmoids, wallpapers) |
-| `--with-inputactions` | Also build & install the [InputActions](kde/README.md#windows-11-touchpad-gestures-inputactions) KWin plugin for Windows 11-style touchpad gestures (implies `--with-kde`) |
+| `--with-kde` | Also run [`kde/setup-kde.sh`](kde/README.md) (KDE Plasma 6 theme, KWin, shortcuts, plasmoids, wallpapers & [InputActions](kde/README.md#windows-11-touchpad-gestures-inputactions) touchpad gestures) |
+| `--no-inputactions` | Skip building & installing the InputActions KWin plugin when using `--with-kde` |
+| `--with-inputactions` | Backwards-compatible alias for `--with-kde` (InputActions is now included by default) |
 | `--with-fancontrol` | Also run [`thinkpad/fancontrol/setup-fancontrol.sh`](thinkpad/fancontrol/README.md) (daemon, CLI & Plasma tray widget; EC `auto` default). Alias: `--with-t480` |
 | `--with-x270` | Also run [`thinkpad/x270/setup-x270.sh`](thinkpad/x270/README.md) (shared fan control + X270 battery monitor, BD PROCHOT fix, backlight rule) |
 | `--links-only` | Only symlink configs (skips packages, font, Google Drive, LibreOffice, and `chsh`) |

@@ -5,9 +5,9 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 ## Usage
 
 ```bash
-./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids & wallpapers
-./kde/setup-kde.sh --with-inputactions # Also build & install InputActions KWin plugin (latest stable)
-./kde/setup-kde.sh --no-packages       # Skip package installs (used with --with-inputactions)
+./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids, wallpapers & InputActions
+./kde/setup-kde.sh --no-inputactions   # Skip building & installing the InputActions KWin plugin
+./kde/setup-kde.sh --no-packages       # Skip package installs (used with InputActions build)
 ./kde/setup-kde.sh --save              # Snapshot current live KDE settings back into repo
 ./kde/setup-kde.sh --dry-run           # Preview install actions without making changes
 ./kde/setup-kde.sh --help              # Show usage help
@@ -24,7 +24,7 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 | `plasmoids/` | `AndromedaLauncher`, `org.kde.netspeedWidget`, and `org.kde.olib.thermalmonitor` |
 | `kwin-scripts/` | `win11-window-shortcuts` (smart `Meta+Up`/`Down`/`Shift+Down` snapping and `Meta+Ctrl+D`/`F4` virtual desktops) |
 | `inputactions/` | Portable Windows 11-style touchpad gestures (`config.yaml` + state-aware `win11-vertical-swipe` helper installed to `~/.config/inputactions/` and `~/.local/bin/`) |
-| `applications/` | `btop.desktop` override binding `Ctrl+Shift+Esc` to `btop++` |
+| `applications/` | `btop.desktop` (`Ctrl+Shift+Esc`) and `kitty.desktop` (`Ctrl+Alt+T`) overrides with `X-KDE-Shortcuts` so KGlobalAccel registers both launchers |
 | `wallpapers/themes/` | Optimized WebP desktop (`<id>-desktop.webp`) and lock/login screen (`<id>-lock.webp`) wallpapers for all 8 Hololive VTuber themes, installed to `~/.local/share/wallpapers/dotfiles/themes/` and switched automatically by `themes/apply-theme.sh` (updates Plasma Login via `sudo` when present) |
 
 ## Notable Preferences
@@ -65,7 +65,7 @@ Powered by [InputActions](https://github.com/InputActions/kwin) (`kwin_gestures`
 
 > Emergency suspend: hold `Backspace + Space + Enter` for 2 seconds. Validate anytime with `inputactions config issues`.
 
-Install automatically with **`./install.sh --with-inputactions`** (implies `--with-kde`) or **`./kde/setup-kde.sh --with-inputactions`**. Supports Fedora (`dnf`), Arch (`pacman`), Debian/Ubuntu (`apt-get`), and openSUSE (`zypper`), builds the latest stable release via the official [InputActions installer](https://github.com/InputActions/installer) (avoiding lagging third-party Copr builds on Plasma 6.8+), and cleans up temporary build files afterwards.
+InputActions is **included automatically** with **`./install.sh --with-kde`** and **`./kde/setup-kde.sh`** (use `--no-inputactions` to opt out; `--with-inputactions` is kept as an alias). Supports Fedora (`dnf`), Arch (`pacman`), Debian/Ubuntu (`apt-get`), and openSUSE (`zypper`), builds the latest stable release via the official [InputActions installer](https://github.com/InputActions/installer) (avoiding lagging third-party Copr builds on Plasma 6.8+), and cleans up temporary build files afterwards.
 
 Manual Fedora install (if preferred):
 

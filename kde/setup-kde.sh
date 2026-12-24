@@ -3,9 +3,10 @@
 # Portable KDE Plasma 6 Preferences & Assets Setup
 # =============================================================================
 # Usage:
-#   ./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids & wallpapers
-#   ./kde/setup-kde.sh --with-inputactions # Also build & install InputActions KWin plugin (latest stable)
-#   ./kde/setup-kde.sh --no-packages       # Skip package installs (used with --with-inputactions)
+#   ./kde/setup-kde.sh                     # Apply saved KDE configs, scripts, plasmoids, wallpapers & InputActions
+#   ./kde/setup-kde.sh --no-inputactions   # Skip building & installing the InputActions KWin plugin
+#   ./kde/setup-kde.sh --with-inputactions # Backwards-compatible alias (InputActions is enabled by default)
+#   ./kde/setup-kde.sh --no-packages       # Skip package installs (used with InputActions build)
 #   ./kde/setup-kde.sh --save              # Snapshot current live KDE settings back into repo
 #   ./kde/setup-kde.sh --dry-run           # Preview install actions without making changes
 # =============================================================================
@@ -29,13 +30,14 @@ APPS_DEST="$HOME/.local/share/applications"
 
 MODE="install"
 DRY_RUN=false
-DO_INPUTACTIONS=false
+DO_INPUTACTIONS=true
 DO_PACKAGES=true
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run)           DRY_RUN=true ;;
         --with-inputactions) DO_INPUTACTIONS=true ;;
+        --no-inputactions)   DO_INPUTACTIONS=false ;;
         --no-packages)       DO_PACKAGES=false ;;
         --save)              MODE="save" ;;
         -h|--help)
@@ -470,6 +472,7 @@ clear_first = [
     ('kwin', 'Walk Through Windows (Reverse)', 'KWin', 'Walk Through Windows (Reverse)', [ALT | SHIFT | TAB]),
     ('org.kde.spectacle.desktop', 'RecordRegion', 'Spectacle', 'Start/Stop Region Recording', [META | SHIFT | ord('R')]),
     ('org.kde.spectacle.desktop', '_launch', 'Spectacle', 'Spectacle', [PRINT]),
+    ('org.kde.konsole.desktop', '_launch', 'Konsole', 'Konsole', []),
 ]
 
 # 2. Apply Windows 11 & app bindings
@@ -486,15 +489,69 @@ apply_list = [
     ('org.kde.krunner.desktop', '_launch', 'KRunner', 'KRunner', [ALT | SPACE, ALT | F2, SEARCH, META | ord('R')]),
     ('org.kde.spectacle.desktop', 'RectangularRegionScreenShot', 'Spectacle', 'Capture Rectangular Region', [META | SHIFT | ord('S'), META | SHIFT | PRINT]),
     ('kitty.desktop', '_launch', 'kitty', 'kitty', [CTRL | ALT | ord('T')]),
-    ('org.kde.konsole.desktop', '_launch', 'Konsole', 'Konsole', []),
     ('btop.desktop', '_launch', 'btop++', 'btop++', [CTRL | SHIFT | ESC]),
 ]
 
+missing = False
 for item in clear_first + apply_list:
     ok = set_shortcut(*item)
     if not ok:
         print(f"  [warn] skipped unavailable shortcut target: {item[0]}:{item[1]}")
+        missing = True
+
+if missing:
+    raise SystemExit(1)
 PY
+}
+
+remove_duplicate_kickoff() {
+    command -v gdbus >/dev/null 2>&1 || return 0
+    gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+        --method org.kde.PlasmaShell.evaluateScript '
+var p = panels();
+for (var i = 0; i < p.length; i++) {
+  var ws = p[i].widgets();
+  var hasAndromeda = false;
+  for (var j = 0; j < ws.length; j++) {
+    if (ws[j].type === "AndromedaLauncher") { hasAndromeda = true; break; }
+  }
+  if (!hasAndromeda) continue;
+  for (var j = 0; j < ws.length; j++) {
+    if (ws[j].type === "org.kde.plasma.kickoff") { ws[j].remove(); }
+  }
+}
+' >/dev/null 2>&1 || true
+}
+
+preserve_live_activity_id() {
+    local rendered="$1"
+    local dst="$2"
+    [ -f "$dst" ] || return 0
+    local live_id
+    live_id="$(awk '/^\[Containments\]\[1\]$/{in_c1=1; next} /^\[/{in_c1=0} in_c1 && /^activityId=/{sub(/^activityId=/,""); print; exit}' "$dst")"
+    [ -n "$live_id" ] || return 0
+    local tmp
+    tmp="$(mktemp)"
+    awk -v id="$live_id" '
+        /^\[Containments\]\[1\]$/{in_c1=1; print; next}
+        /^\[/{in_c1=0}
+        in_c1 && /^activityId=/{print "activityId=" id; next}
+        {print}
+    ' "$rendered" > "$tmp"
+    mv "$tmp" "$rendered"
+}
+
+wait_for_plasmashell() {
+    command -v gdbus >/dev/null 2>&1 || return 0
+    local i
+    for i in $(seq 1 20); do
+        if gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+            --method org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 0.5
+    done
+    return 1
 }
 
 is_kde_session() {
@@ -648,7 +705,10 @@ install_inputactions() {
 
 do_install() {
     if $DO_INPUTACTIONS; then
-        install_inputactions
+        if ! install_inputactions; then
+            warn "InputActions plugin build/install failed; continuing with remaining KDE setup."
+            warn "You can retry later with: ./kde/setup-kde.sh (or skip with --no-inputactions)."
+        fi
     fi
 
     log "Installing KDE wallpapers to $WALLPAPER_DEST..."
@@ -723,15 +783,40 @@ do_install() {
         install_file_if_changed "$CONFIG_SRC/$src_name" "$dst_path"
     done
 
+    local active_theme="fauna"
+    if [ -f "$HOME/.config/dotfiles-theme/current" ]; then
+        active_theme="$(tr -d '[:space:]' < "$HOME/.config/dotfiles-theme/current")"
+    fi
+    local desk_wp="$WALLPAPER_DEST/themes/${active_theme}-desktop.webp"
+    local lock_wp="$WALLPAPER_DEST/themes/${active_theme}-lock.webp"
+
+    local restarted_plasma=false
     for entry in "${TEMPLATED_MAP[@]}"; do
         src_name="${entry%%:*}"
         dst_path="$HOME/${entry#*:}"
         if $DRY_RUN; then
-            echo "  [dry-run] render $CONFIG_SRC/$src_name -> $dst_path"
+            echo "  [dry-run] render $CONFIG_SRC/$src_name (theme: $active_theme) -> $dst_path"
         else
             local tmp
             tmp="$(mktemp)"
             sed "s|__WALLPAPER_DIR__|$WALLPAPER_DEST|g" "$CONFIG_SRC/$src_name" > "$tmp"
+            if [ -f "$desk_wp" ] && [ "$src_name" = "plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                sed -i "s|themes/fauna-desktop\.webp|themes/${active_theme}-desktop.webp|g" "$tmp"
+            elif [ -f "$lock_wp" ] && [ "$src_name" = "kscreenlockerrc" ]; then
+                sed -i "s|themes/fauna-lock\.webp|themes/${active_theme}-lock.webp|g" "$tmp"
+            fi
+            if [ "$src_name" = "plasma-org.kde.plasma.desktop-appletsrc" ]; then
+                preserve_live_activity_id "$tmp" "$dst_path"
+                # Stop plasmashell before replacing appletsrc so its in-memory
+                # panel (including default Kickoff) cannot overwrite the file.
+                if is_kde_session && command -v systemctl >/dev/null 2>&1 \
+                    && ! { [ -f "$dst_path" ] && cmp -s "$tmp" "$dst_path"; } \
+                    && systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+                    log "Stopping plasmashell while updating panel layout..."
+                    systemctl --user stop plasma-plasmashell.service >/dev/null 2>&1 || true
+                    restarted_plasma=true
+                fi
+            fi
             install_file_if_changed "$tmp" "$dst_path"
             rm -f "$tmp"
         fi
@@ -750,8 +835,14 @@ do_install() {
     fi
 
     if ! $DRY_RUN && is_kde_session; then
+        if $restarted_plasma; then
+            log "Restarting plasmashell..."
+            systemctl --user start plasma-plasmashell.service >/dev/null 2>&1 || true
+            wait_for_plasmashell || warn "plasmashell took longer than expected to come back on D-Bus."
+        fi
         if command -v kbuildsycoca6 >/dev/null 2>&1; then
             kbuildsycoca6 >/dev/null 2>&1 || true
+            sleep 0.5
         fi
         kwin_reconfigure
         reload_win11_kwin_script
@@ -765,14 +856,11 @@ do_install() {
         if ! apply_shortcuts_live; then
             apply_shortcuts_file_merge
         fi
-        local active_theme="fauna"
-        if [ -f "$HOME/.config/dotfiles-theme/current" ]; then
-            active_theme="$(tr -d '[:space:]' < "$HOME/.config/dotfiles-theme/current")"
-        fi
-        local desk_wp="$WALLPAPER_DEST/themes/${active_theme}-desktop.webp"
-        local lock_wp="$WALLPAPER_DEST/themes/${active_theme}-lock.webp"
+        remove_duplicate_kickoff
         if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f "$desk_wp" ]; then
-            plasma-apply-wallpaperimage "$desk_wp" >/dev/null 2>&1 || true
+            if ! plasma-apply-wallpaperimage "$desk_wp" >/dev/null 2>&1; then
+                warn "Could not apply desktop wallpaper live: $desk_wp"
+            fi
         fi
         if command -v kwriteconfig6 >/dev/null 2>&1 && [ -f "$lock_wp" ]; then
             kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$lock_wp" || true
@@ -783,11 +871,7 @@ do_install() {
     else
         apply_shortcuts_file_merge
         if $DRY_RUN && is_kde_session; then
-            local active_theme="fauna"
-            if [ -f "$HOME/.config/dotfiles-theme/current" ]; then
-                active_theme="$(tr -d '[:space:]' < "$HOME/.config/dotfiles-theme/current")"
-            fi
-            apply_plasmalogin_wallpaper "$WALLPAPER_DEST/themes/${active_theme}-lock.webp" || true
+            apply_plasmalogin_wallpaper "$lock_wp" || true
         fi
         log "KDE config installed."
     fi

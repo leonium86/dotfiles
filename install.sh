@@ -4,8 +4,9 @@
 # =============================================================================
 # Usage:
 #   ./install.sh                  # Standard install (packages + font + symlinks + gdrive + libreoffice + shell)
-#   ./install.sh --with-kde       # Also apply KDE Plasma preferences, plasmoids & wallpapers
-#   ./install.sh --with-inputactions # Also build & install InputActions KWin plugin (implies --with-kde)
+#   ./install.sh --with-kde       # Also apply KDE Plasma preferences, plasmoids, wallpapers & InputActions
+#   ./install.sh --no-inputactions # Skip building InputActions KWin plugin when using --with-kde
+#   ./install.sh --with-inputactions # Backwards-compatible alias for --with-kde
 #   ./install.sh --with-fancontrol # Also install shared ThinkPad fan control & temp monitor (alias: --with-t480)
 #   ./install.sh --with-x270      # Also install shared fan control + ThinkPad X270 extras
 #   ./install.sh --links-only     # Only symlink configs (skip packages, font, gdrive, libreoffice, chsh)
@@ -66,8 +67,9 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --theme=*)         THEME_CHOICE="${arg#*=}" ;;
-        --with-kde)          DO_KDE=true ;;
+        --with-kde)          DO_KDE=true; DO_INPUTACTIONS=true ;;
         --with-inputactions) DO_KDE=true; DO_INPUTACTIONS=true ;;
+        --no-inputactions)   DO_INPUTACTIONS=false ;;
         --with-fancontrol|--with-t480) DO_FANCONTROL=true ;;
         --with-x270)       DO_X270=true ;;
         --dry-run)         DRY_RUN=true ;;
@@ -135,7 +137,9 @@ install_packages() {
     case "$pm" in
         dnf)
             run sudo dnf install -y kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 tmux ripgrep fd-find jq git-delta || true
-            run sudo dnf install -y lazygit yazi 2>/dev/null || true
+            for pkg in lazygit yazi; do
+                run sudo dnf install -y "$pkg" 2>/dev/null || true
+            done
             ;;
         pacman)
             run sudo pacman -Sy --needed --noconfirm kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide starship rclone fuse3 tmux ripgrep fd jq git-delta lazygit yazi
@@ -143,11 +147,15 @@ install_packages() {
         apt)
             run sudo apt-get update
             run sudo apt-get install -y kitty fish git curl unzip fontconfig bat btop fzf rclone fuse3 tmux ripgrep fd-find jq git-delta || true
-            run sudo apt-get install -y eza zoxide fastfetch lazygit yazi 2>/dev/null || true
+            for pkg in eza zoxide fastfetch lazygit yazi; do
+                run sudo apt-get install -y "$pkg" 2>/dev/null || true
+            done
             ;;
         zypper)
             run sudo zypper --non-interactive install kitty fish git curl unzip fontconfig bat btop fastfetch fzf eza zoxide rclone fuse3 tmux ripgrep fd jq git-delta || true
-            run sudo zypper --non-interactive install lazygit yazi 2>/dev/null || true
+            for pkg in lazygit yazi; do
+                run sudo zypper --non-interactive install "$pkg" 2>/dev/null || true
+            done
             ;;
     esac
 
@@ -168,6 +176,34 @@ install_packages() {
             echo "  [dry-run] curl -fsSL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh"
         else
             curl -fsSL https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/install.sh | sh
+        fi
+    fi
+
+    if ! has yazi; then
+        local arch target=""
+        arch="$(uname -m)"
+        case "$arch" in
+            x86_64|amd64)   target="x86_64-unknown-linux-gnu" ;;
+            aarch64|arm64)  target="aarch64-unknown-linux-gnu" ;;
+        esac
+        if [ -n "$target" ]; then
+            log "Installing yazi (official release) into ~/.local/bin..."
+            if $DRY_RUN; then
+                echo "  [dry-run] download yazi-${target}.zip -> install yazi & ya into $HOME/.local/bin"
+            else
+                local tmp_yazi
+                tmp_yazi="$(mktemp -d /tmp/yazi-install-XXXXXX)"
+                if curl -fsSL -L "https://github.com/sxyazi/yazi/releases/latest/download/yazi-${target}.zip" -o "$tmp_yazi/yazi.zip" \
+                    && unzip -oq "$tmp_yazi/yazi.zip" -d "$tmp_yazi"; then
+                    install -m 0755 "$tmp_yazi/yazi-${target}/yazi" "$HOME/.local/bin/yazi"
+                    install -m 0755 "$tmp_yazi/yazi-${target}/ya" "$HOME/.local/bin/ya"
+                else
+                    warn "Could not install yazi from GitHub releases; skipping."
+                fi
+                rm -rf "$tmp_yazi"
+            fi
+        else
+            warn "No prebuilt yazi release mapping for architecture '$arch'; skipping."
         fi
     fi
 
@@ -315,7 +351,7 @@ $DO_SHELL    && set_default_shell
 
 if $DO_KDE; then
     kde_args=()
-    $DO_INPUTACTIONS && kde_args+=(--with-inputactions)
+    $DO_INPUTACTIONS || kde_args+=(--no-inputactions)
     $DO_PACKAGES     || kde_args+=(--no-packages)
     $DRY_RUN         && kde_args+=(--dry-run)
     "$DOTFILES_DIR/kde/setup-kde.sh" "${kde_args[@]}"
