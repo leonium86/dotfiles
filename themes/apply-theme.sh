@@ -17,6 +17,8 @@ PALETTES_DIR="$THEMES_DIR/palettes"
 OUT_DIR="$HOME/.config/dotfiles-theme"
 BTOP_THEME_FILE="$HOME/.config/btop/themes/hololive-active.theme"
 YAZI_THEME_FILE="$HOME/.config/yazi/theme.toml"
+FASTFETCH_SRC_FILE="$THEMES_DIR/../fastfetch/config.jsonc"
+FASTFETCH_THEME_FILE="$OUT_DIR/fastfetch.jsonc"
 INSTALLED_WALLPAPER_DIR="$HOME/.local/share/wallpapers/dotfiles/themes"
 REPO_WALLPAPER_DIR="$THEMES_DIR/../kde/wallpapers/themes"
 
@@ -290,6 +292,7 @@ generate_configs() {
         echo "  [dry-run] write $OUT_DIR/tmux.conf"
         echo "  [dry-run] write $OUT_DIR/gitconfig"
         echo "  [dry-run] write $OUT_DIR/lazygit.yml"
+        echo "  [dry-run] write $FASTFETCH_THEME_FILE"
         echo "  [dry-run] write $OUT_DIR/current"
         echo "  [dry-run] write $BTOP_THEME_FILE"
         echo "  [dry-run] write $YAZI_THEME_FILE"
@@ -389,8 +392,12 @@ if status is-interactive
     set -g fish_color_autosuggestion $fn_dim
     set -g fish_color_cancel $fn_err
     set -g fish_color_cwd $fn_primary
+    set -g fish_color_cwd_root $fn_err --bold
     set -g fish_color_user $fn_ok
     set -g fish_color_host $fn_secondary
+    set -g fish_color_host_remote $fn_warn
+    set -g fish_color_status $fn_err
+    set -g fish_color_history_current --bold --background=$fn_sel
     set -g fish_color_valid_path --underline
 
     set -g fish_pager_color_progress $fn_primary --background=$fn_surface
@@ -398,6 +405,12 @@ if status is-interactive
     set -g fish_pager_color_completion $fn_normal
     set -g fish_pager_color_description $fn_ok
     set -g fish_pager_color_selected_background --background=$fn_sel
+end
+
+if type -q fastfetch; and test -f "$FASTFETCH_THEME_FILE"
+    function fastfetch --wraps=fastfetch
+        command fastfetch -c "$FASTFETCH_THEME_FILE" \$argv
+    end
 end
 EOF
 
@@ -677,6 +690,20 @@ gui:
       - "$TERTIARY"
 EOF
 
+    # 8b. fastfetch theme (generated from fastfetch/config.jsonc with truecolor hex)
+    if [ -f "$FASTFETCH_SRC_FILE" ]; then
+        sed -e "s|\"1\": \"cyan\"|\"1\": \"$PRIMARY\"|g" \
+            -e "s|\"2\": \"green\"|\"2\": \"$SECONDARY\"|g" \
+            -e "s|\"keys\": \"cyan\"|\"keys\": \"$PRIMARY\"|g" \
+            -e "s|\"title\": \"green\"|\"title\": \"$SECONDARY\"|g" \
+            -e "s|\"user\": \"cyan\"|\"user\": \"$PRIMARY\"|g" \
+            -e "s|\"at\": \"white\"|\"at\": \"$MUTED\"|g" \
+            -e "s|\"host\": \"green\"|\"host\": \"$SECONDARY\"|g" \
+            -e "s|\"keyColor\": \"36\"|\"keyColor\": \"$PRIMARY\"|g" \
+            -e "s|\"keyColor\": \"32\"|\"keyColor\": \"$SECONDARY\"|g" \
+            "$FASTFETCH_SRC_FILE" > "$FASTFETCH_THEME_FILE"
+    fi
+
     printf "%s\n" "$THEME_ID" > "$OUT_DIR/current"
 
     # Reload live apps where safe
@@ -690,7 +717,7 @@ EOF
     apply_kde_wallpapers
     log "Applied theme: $THEME_NAME ($THEME_SUBTITLE)"
     printf "  "; swatch "$BG" "$SURFACE" "$SEL" "$PRIMARY" "$SECONDARY" "$TERTIARY"; printf "\n"
-    log "Kitty & tmux reloaded live. Run 'reload' in open Fish shells to refresh prompt/syntax colors."
+    log "Kitty & tmux reloaded live (running 'theme' inside Fish reloads Fish too; run 'reload' in other open tabs)."
 }
 
 if [ "$MODE" = "list" ]; then

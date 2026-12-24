@@ -37,6 +37,7 @@ Inside Fish, you can also run `theme` (or `theme calli`) as a shortcut.
 - `~/.config/dotfiles-theme/tmux.conf` *(sourced by `tmux/tmux.conf`)*
 - `~/.config/dotfiles-theme/gitconfig` *(included by `git/gitconfig`; activates `delta` pager when installed)*
 - `~/.config/dotfiles-theme/lazygit.yml`
+- `~/.config/dotfiles-theme/fastfetch.jsonc` *(generated from `fastfetch/config.jsonc` with truecolor hex; wrapped by `theme.fish` & `fish_greeting`)*
 - `~/.config/btop/themes/hololive-active.theme`
 - `~/.config/yazi/theme.toml`
 - **KDE Plasma 6 (when `XDG_CURRENT_DESKTOP=KDE`):** sets desktop wallpaper via `plasma-apply-wallpaperimage`, lock screen (`Image` & `PreviewImage`) in `~/.config/kscreenlockerrc`, and Plasma Login screen (`/etc/plasmalogin.conf`, copying the lock wallpaper to `/var/lib/plasmalogin/wallpapers/` — prompts for `sudo` when available) using `themes/<id>-desktop.webp` and `<id>-lock.webp` (installed to `~/.local/share/wallpapers/dotfiles/themes/`, falling back to `kde/wallpapers/themes/`). Skip with `--no-wallpaper`.

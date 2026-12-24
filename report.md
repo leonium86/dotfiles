@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-12-25 (b) — Fix `fastfetch` & `fish` Live Theme Sync
+
+**Base commit:** `1690471` (`main`)  
+**Issue reported:** `fastfetch` and `fish` did not follow the active Hololive VTuber theme properly (tested while on `pekora`: `#818cf8` indigo / `#67e8f9` cyan).
+
+### Root Causes
+1. **`fastfetch`:** [`fastfetch/config.jsonc`](fastfetch/config.jsonc) hardcoded ANSI `"cyan"`/`"36"` and `"green"`/`"32"` for logo, title, and all keys, and [`themes/apply-theme.sh`](themes/apply-theme.sh) generated no themed `fastfetch` config. Themes whose primary accent isn't cyan/green (`pekora`, `calli`, `miko`, `ina`, `kronii`) showed mismatched colors.
+2. **`fish`:**
+   - `theme` in [`fish/config.fish`](fish/config.fish) was an `alias` to `themes/apply-theme.sh` (which runs in a subshell and only reloads Kitty/tmux), so running `theme <id>` inside Fish left Fish's syntax/pager colors, `FZF_DEFAULT_OPTS`, `STARSHIP_CONFIG`, and `LG_CONFIG_FILE` stuck on the previous theme until manually running `reload`.
+   - Four Fish 4 theme variables (`fish_color_cwd_root`, `fish_color_host_remote`, `fish_color_status`, `fish_color_history_current`) were unset in `theme.fish` and fell back to `--theme=default`.
+
+### Fixes
+- **[`fastfetch/config.jsonc`](fastfetch/config.jsonc):** Changed title `format` from `"{user-name}@{host-name}"` (which printed plain uncolored text) to `"{user-name-colored}{at-symbol-colored}{host-name-colored}"` so `user`/`@`/`host` use the palette colors.
+- **[`themes/apply-theme.sh`](themes/apply-theme.sh):**
+  - Generates `~/.config/dotfiles-theme/fastfetch.jsonc` from `fastfetch/config.jsonc`, replacing hardcoded ANSI color keys with the active palette's truecolor hex values (`$PRIMARY`, `$SECONDARY`, `$MUTED`).
+  - Adds the 4 missing Fish 4 color variables to `theme.fish` so zero variables remain on `--theme=default`.
+  - Wraps `fastfetch` in `theme.fish` to pass `-c ~/.config/dotfiles-theme/fastfetch.jsonc` when present.
+- **[`fish/config.fish`](fish/config.fish):**
+  - Replaced `alias theme=...` with a `function theme` wrapper that automatically re-sources `~/.config/dotfiles-theme/theme.fish` after switching (skipping on `--list`, `--dry-run`, `-h`/`--help`, or non-zero exit).
+  - Updated `fish_greeting` to pass `-c ~/.config/dotfiles-theme/fastfetch.jsonc` when present.
+- **[`themes/README.md`](themes/README.md):** Documented `~/.config/dotfiles-theme/fastfetch.jsonc`.
+
+### Verification
+- `bash -n themes/apply-theme.sh`, `fish -n fish/config.fish`, and `fish -n ~/.config/dotfiles-theme/theme.fish` passed.
+- Re-applied `pekora` with `--no-wallpaper`:
+  - `fastfetch --pipe false` inside Fish emits truecolor `38;2;129;140;248` (`#818cf8`) and `38;2;103;232;249` (`#67e8f9`).
+  - `fish_config theme dump | grep "theme=default"` returns empty (100% synced).
+
+### Gotcha to Remember
+- Inside Fish, any command that modifies `theme.fish` must be wrapped in a **function** (not an `alias` / subprocess) if the current shell is supposed to pick up new colors immediately.
+
+---
+
 ## 2026-12-25 — Kitty Shortcut, Duplicate Kickoff, InputActions Meld, Installer & Plasmoid Audit
 
 **Base commit:** `0169f0f` (`main`)  

@@ -129,8 +129,16 @@ if status is-interactive
     end
 
     # Quick Hololive VTuber theme switcher (`theme` or `theme suisei`)
+    # Uses a function (not an alias) so Fish reloads its own theme colors live.
     if test -x "$HOME/dotfiles/themes/apply-theme.sh"
-        alias theme="$HOME/dotfiles/themes/apply-theme.sh"
+        function theme --wraps="$HOME/dotfiles/themes/apply-theme.sh"
+            "$HOME/dotfiles/themes/apply-theme.sh" $argv
+            set -l rc $status
+            if test $rc -eq 0; and not contains -- --list $argv; and not contains -- --dry-run $argv; and not contains -- -h $argv; and not contains -- --help $argv
+                test -f ~/.config/dotfiles-theme/theme.fish; and source ~/.config/dotfiles-theme/theme.fish
+            end
+            return $rc
+        end
     end
 
     # Starship prompt (reads ~/.config/dotfiles-theme/starship.toml when themed)
@@ -142,7 +150,11 @@ if status is-interactive
     # Toggle: leave body empty (`function fish_greeting; end`) to start cleanly without fastfetch.
     function fish_greeting
         if type -q fastfetch
-            fastfetch
+            if test -f ~/.config/dotfiles-theme/fastfetch.jsonc
+                command fastfetch -c ~/.config/dotfiles-theme/fastfetch.jsonc
+            else
+                command fastfetch
+            end
         end
     end
 end
