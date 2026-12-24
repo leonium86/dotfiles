@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# State-aware Windows 11-style vertical swipe handler for KDE Plasma 6.
+# Note: InputActions passes boolean env vars as "1" (true) or unset (false).
+# Uses gdbus for cross-distro compatibility (no qdbus-qt6 vs qdbus6 mismatch).
+# Usage: win11-vertical-swipe <up|down> [plasma_overview_active]
+
+set -euo pipefail
+
+dir="${1:-}"
+overview_active="${2:-}"
+
+case "$dir" in
+  up|down) ;;
+  *)
+    echo "Usage: $0 <up|down> [plasma_overview_active]" >&2
+    exit 1
+    ;;
+esac
+
+raw_showing="$(gdbus call --session \
+  --dest org.kde.KWin \
+  --object-path /KWin \
+  --method org.freedesktop.DBus.Properties.Get \
+  org.kde.KWin showingDesktop 2>/dev/null || true)"
+
+case "$raw_showing" in
+  *"<true>"*)  showing="true" ;;
+  *"<false>"*) showing="false" ;;
+  *)
+    echo "Failed to read org.kde.KWin.showingDesktop: ${raw_showing:-<empty>}" >&2
+    exit 1
+    ;;
+esac
+
+invoke_kwin_shortcut() {
+  gdbus call --session \
+    --dest org.kde.kglobalaccel \
+    --object-path /component/kwin \
+    --method org.kde.kglobalaccel.Component.invokeShortcut \
+    "$1" >/dev/null
+}
+
+case "$dir" in
+  up)
+    if [[ "$showing" == "true" ]]; then
+      invoke_kwin_shortcut "Show Desktop"
+    elif [[ "$overview_active" != "1" ]]; then
+      invoke_kwin_shortcut "Overview"
+    fi
+    ;;
+  down)
+    if [[ "$overview_active" == "1" ]]; then
+      invoke_kwin_shortcut "Overview"
+    elif [[ "$showing" != "true" ]]; then
+      invoke_kwin_shortcut "Show Desktop"
+    fi
+    ;;
+esac

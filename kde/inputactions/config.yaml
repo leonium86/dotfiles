@@ -1,0 +1,97 @@
+# Windows 11-style touchpad gestures for KDE Plasma 6 (InputActions v0.9+)
+# Emergency suspend: hold Backspace + Space + Enter for 2 seconds.
+# Reload manually:   inputactions config reload
+# Validate config:   inputactions config issues
+
+autoreload: true
+
+device_rules:
+  # More forgiving swipe direction angle (default is 20°), closer to Windows 11 feel.
+  - conditions: $touchpad
+    swipe:
+      angle_tolerance: 35
+
+touchpad:
+  gestures:
+    # --- 3-finger swipes (Windows 11 style) ---
+
+    # 3-finger swipe up -> Restore windows if on Show Desktop, else open Task View (Overview)
+    - type: swipe
+      fingers: 3
+      direction: up
+      actions:
+        - on: begin
+          command: '"$HOME/.local/bin/win11-vertical-swipe" up "$plasma_overview_active"'
+
+    # 3-finger swipe down -> Close Overview if open, else Show Desktop
+    - type: swipe
+      fingers: 3
+      direction: down
+      actions:
+        - on: begin
+          command: '"$HOME/.local/bin/win11-vertical-swipe" down "$plasma_overview_active"'
+
+    # 3-finger swipe left/right -> Interactive Alt+Tab app switcher
+    - type: swipe
+      fingers: 3
+      direction: left_right
+      actions:
+        - on: begin
+          input:
+            - keyboard: [ +leftalt, tab ]
+
+        - on: update
+          interval: -75
+          input:
+            - keyboard: [ leftshift+tab ]
+
+        - on: update
+          interval: 75
+          input:
+            - keyboard: [ tab ]
+
+        - on: end_cancel
+          input:
+            - keyboard: [ -leftalt ]
+
+    # 3-finger tap -> Search (KRunner)
+    # Requires tap-to-click enabled in Touchpad settings and evdev backend (enabled by default in KWin).
+    - type: tap
+      fingers: 3
+      actions:
+        - on: end
+          plasma_shortcut: org_kde_krunner_desktop,_launch
+
+    # --- 4-finger swipes (Windows 11 style) ---
+
+    # 4-finger swipe up -> Restore windows if on Show Desktop, else open Task View (Overview)
+    - type: swipe
+      fingers: 4
+      direction: up
+      actions:
+        - on: begin
+          command: '"$HOME/.local/bin/win11-vertical-swipe" up "$plasma_overview_active"'
+
+    # 4-finger swipe down -> Close Overview if open, else Show Desktop
+    - type: swipe
+      fingers: 4
+      direction: down
+      actions:
+        - on: begin
+          command: '"$HOME/.local/bin/win11-vertical-swipe" down "$plasma_overview_active"'
+
+    # 4-finger swipe left -> Next virtual desktop (matches natural scrolling)
+    - type: swipe
+      fingers: 4
+      direction: left
+      actions:
+        - on: begin
+          plasma_shortcut: kwin,Switch One Desktop to the Right
+
+    # 4-finger swipe right -> Previous virtual desktop (matches natural scrolling)
+    - type: swipe
+      fingers: 4
+      direction: right
+      actions:
+        - on: begin
+          plasma_shortcut: kwin,Switch One Desktop to the Left

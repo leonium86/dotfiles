@@ -8,6 +8,7 @@ Strength=50
 
 [Plugins]
 diminactiveEnabled=true
+kwin_gesturesEnabled=true
 minimizeallEnabled=true
 win11-window-shortcutsEnabled=true
 

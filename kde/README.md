@@ -21,6 +21,7 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 | `config/` | `kdeglobals`, `kwinrc`, `dolphinrc`, `plasmashellrc`, `kglobalshortcutsrc`, `kcminputrc`, `kscreenlockerrc`, `plasma-org.kde.plasma.desktop-appletsrc`, `powermanagementprofilesrc`, GTK 3/4, `xsettingsd`, and `gtk-dconf.ini` |
 | `plasmoids/` | `AndromedaLauncher`, `org.kde.netspeedWidget`, and `org.kde.olib.thermalmonitor` |
 | `kwin-scripts/` | `win11-window-shortcuts` (smart `Meta+Up`/`Down`/`Shift+Down` snapping and `Meta+Ctrl+D`/`F4` virtual desktops) |
+| `inputactions/` | Portable Windows 11-style touchpad gestures (`config.yaml` + state-aware `win11-vertical-swipe` helper installed to `~/.config/inputactions/` and `~/.local/bin/`) |
 | `applications/` | `btop.desktop` override binding `Ctrl+Shift+Esc` to `btop++` |
 | `wallpapers/themes/` | Optimized WebP desktop (`<id>-desktop.webp`) and lock/login screen (`<id>-lock.webp`) wallpapers for all 8 Hololive VTuber themes, installed to `~/.local/share/wallpapers/dotfiles/themes/` and switched automatically by `themes/apply-theme.sh` (updates Plasma Login via `sudo` when present) |
 
@@ -47,6 +48,38 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 | `Meta+R` | KRunner (Run dialog) |
 | `Meta+Shift+S` | Spectacle rectangular region snip *(also `Meta+Shift+Print`; region recording moved to `Meta+Shift+R`)* |
 | `Ctrl+Shift+Esc` | System Monitor (`btop++` in default terminal) |
+
+## Windows 11 Touchpad Gestures (`inputactions/`)
+
+Powered by [InputActions](https://github.com/InputActions/kwin) (`kwin_gestures` KWin effect on Wayland). `setup-kde.sh` installs the portable `config.yaml` (using `$touchpad` and `$HOME` so it works across laptops) and enables `kwin_gesturesEnabled=true` in `kwinrc`.
+
+| Gesture | Action |
+| :--- | :--- |
+| **3- or 4-finger swipe up** | Restores windows if on Show Desktop; otherwise opens Overview / Task View (`win11-vertical-swipe`) |
+| **3- or 4-finger swipe down** | Closes Overview back to windows if open; otherwise shows Desktop (`win11-vertical-swipe`) |
+| **3-finger swipe left / right** | Interactive `Alt+Tab` app switcher |
+| **3-finger tap** | KRunner search *(requires Tap-to-Click enabled)* |
+| **4-finger swipe left / right** | Next / previous virtual desktop *(natural scroll direction)* |
+
+> Emergency suspend: hold `Backspace + Space + Enter` for 2 seconds. Validate anytime with `inputactions config issues`.
+
+To install `InputActions` on Fedora with Plasma 6.8+ (uses the official installer because third-party Copr builds can lag behind KWin ABI changes):
+
+```bash
+sudo dnf install git cmake extra-cmake-modules gcc-g++ qt6-qtbase-devel kwin-devel \
+  kf6-ki18n-devel kf6-kguiaddons-devel kf6-kcmutils-devel kf6-kconfigwidgets-devel \
+  qt6-qtbase qt6-qtdeclarative-devel kf6-kguiaddons kf6-ki18n wayland-devel \
+  yaml-cpp yaml-cpp-devel libepoxy-devel libevdev libevdev-devel libdrm-devel \
+  cli11-devel layer-shell-qt-devel
+
+curl -fsSL -o /tmp/inputactions-installer.sh https://raw.githubusercontent.com/InputActions/installer/refs/heads/main/install.sh
+bash /tmp/inputactions-installer.sh --ctl --kwin --overlay --latest-stable
+rm -f /tmp/inputactions-installer.sh
+# Optional: reclaim ~38 MB build directory after install
+rm -rf ~/.local/share/inputactions-installer
+```
+
+Then enable **InputActions** under **System Settings → Desktop Effects** (or run `./kde/setup-kde.sh` and log out/in).
 
 ## Workflow Notes
 

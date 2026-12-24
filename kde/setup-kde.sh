@@ -14,12 +14,15 @@ KDE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_SRC="$KDE_DIR/config"
 PLASMOID_SRC="$KDE_DIR/plasmoids"
 KWINSCRIPT_SRC="$KDE_DIR/kwin-scripts"
+INPUTACTIONS_SRC="$KDE_DIR/inputactions"
 APPS_SRC="$KDE_DIR/applications"
 WALLPAPER_SRC="$KDE_DIR/wallpapers"
 
 WALLPAPER_DEST="$HOME/.local/share/wallpapers/dotfiles"
 PLASMOID_DEST="$HOME/.local/share/plasma/plasmoids"
 KWINSCRIPT_DEST="$HOME/.local/share/kwin/scripts"
+INPUTACTIONS_CFG_DEST="$HOME/.config/inputactions/config.yaml"
+INPUTACTIONS_SCRIPT_DEST="$HOME/.local/bin/win11-vertical-swipe"
 APPS_DEST="$HOME/.local/share/applications"
 
 MODE="install"
@@ -618,6 +621,17 @@ do_install() {
         done
     fi
 
+    if [ -d "$INPUTACTIONS_SRC" ]; then
+        log "Installing InputActions touchpad gesture config & helper..."
+        if [ -f "$INPUTACTIONS_SRC/config.yaml" ]; then
+            install_file_if_changed "$INPUTACTIONS_SRC/config.yaml" "$INPUTACTIONS_CFG_DEST"
+        fi
+        if [ -f "$INPUTACTIONS_SRC/win11-vertical-swipe" ]; then
+            install_file_if_changed "$INPUTACTIONS_SRC/win11-vertical-swipe" "$INPUTACTIONS_SCRIPT_DEST"
+            run chmod +x "$INPUTACTIONS_SCRIPT_DEST"
+        fi
+    fi
+
     if [ -d "$APPS_SRC" ]; then
         log "Installing desktop shortcut entries to $APPS_DEST..."
         run mkdir -p "$APPS_DEST"
@@ -667,6 +681,13 @@ do_install() {
         fi
         kwin_reconfigure
         reload_win11_kwin_script
+        if command -v inputactions >/dev/null 2>&1; then
+            if command -v gdbus >/dev/null 2>&1; then
+                gdbus call --session --dest org.kde.KWin --object-path /Effects \
+                    --method org.kde.kwin.Effects.loadEffect kwin_gestures >/dev/null 2>&1 || true
+            fi
+            inputactions config reload >/dev/null 2>&1 || true
+        fi
         if ! apply_shortcuts_live; then
             apply_shortcuts_file_merge
         fi
@@ -748,6 +769,17 @@ do_save() {
             [ -d "$script" ] || continue
             cp -a "$script" "$KWINSCRIPT_SRC"/
         done
+    fi
+
+    if [ -f "$INPUTACTIONS_CFG_DEST" ] || [ -f "$INPUTACTIONS_SCRIPT_DEST" ]; then
+        mkdir -p "$INPUTACTIONS_SRC"
+        if [ -f "$INPUTACTIONS_CFG_DEST" ]; then
+            cp "$INPUTACTIONS_CFG_DEST" "$INPUTACTIONS_SRC/config.yaml"
+        fi
+        if [ -f "$INPUTACTIONS_SCRIPT_DEST" ]; then
+            cp "$INPUTACTIONS_SCRIPT_DEST" "$INPUTACTIONS_SRC/win11-vertical-swipe"
+            chmod +x "$INPUTACTIONS_SRC/win11-vertical-swipe"
+        fi
     fi
 
     if [ -d "$APPS_SRC" ]; then
