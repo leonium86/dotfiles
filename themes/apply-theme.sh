@@ -6,7 +6,7 @@
 #   ./themes/apply-theme.sh                  # Interactive picker with live color swatches
 #   ./themes/apply-theme.sh <theme>          # Apply a theme non-interactively
 #   ./themes/apply-theme.sh --list           # List all available themes with swatches
-#   ./themes/apply-theme.sh --no-wallpaper   # Skip updating KDE desktop & lock screen wallpapers
+#   ./themes/apply-theme.sh --no-wallpaper   # Skip updating KDE desktop, lock & login screen wallpapers
 #   ./themes/apply-theme.sh --dry-run <name> # Preview generated target paths
 # =============================================================================
 
@@ -77,7 +77,7 @@ load_palette() {
 
 list_themes() {
     local current=""
-    [ -f "$OUT_DIR/current" ] && current="$(cat "$OUT_DIR/current")"
+    [ -f "$OUT_DIR/current" ] && current="$(tr -d '[:space:]' < "$OUT_DIR/current")"
     printf "\n\033[1mAvailable Hololive VTuber Themes:\033[0m\n\n"
     local i=1 id
     for id in "${THEME_ORDER[@]}"; do
@@ -99,7 +99,7 @@ prompt_theme() {
     list_themes
     local default_id="fauna"
     if [ -f "$OUT_DIR/current" ]; then
-        default_id="$(cat "$OUT_DIR/current")"
+        default_id="$(tr -d '[:space:]' < "$OUT_DIR/current")"
     fi
 
     local reply=""
@@ -132,9 +132,96 @@ find_wallpaper() {
     return 1
 }
 
+is_kde_session() {
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:KDE:*) return 0 ;;
+        *)       return 1 ;;
+    esac
+}
+
+plasmalogin_conf_matches() {
+    local expected_uri="$1"
+    [ -f /etc/plasmalogin.conf ] || return 1
+    command -v kreadconfig6 >/dev/null 2>&1 || return 1
+    local cur_plugin cur_img cur_preview
+    cur_plugin="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --key WallpaperPlugin 2>/dev/null || true)"
+    cur_img="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image 2>/dev/null || true)"
+    cur_preview="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage 2>/dev/null || true)"
+    [ "$cur_plugin" = "org.kde.image" ] && [ "$cur_img" = "$expected_uri" ] && [ "$cur_preview" = "$expected_uri" ]
+}
+
+# Return codes: 0 = updated, 1 = failed/cancelled, 2 = not applicable, 3 = already synced
+apply_plasmalogin_wallpaper() {
+    local lock_wp="$1"
+    [ -f "$lock_wp" ] || return 2
+    if [ ! -e /usr/bin/plasmalogin ] && [ ! -f /etc/plasmalogin.conf ]; then
+        return 2
+    fi
+    command -v kwriteconfig6 >/dev/null 2>&1 || return 2
+    command -v sudo >/dev/null 2>&1 || return 2
+
+    local login_dir="/var/lib/plasmalogin/wallpapers"
+    local login_wp="$login_dir/$(basename "$lock_wp")"
+    local expected_uri="file://$login_wp"
+
+    if plasmalogin_conf_matches "$expected_uri"; then
+        if $DRY_RUN; then
+            echo "  [dry-run] login screen wallpaper already set to $expected_uri (skip sudo)"
+            return 3
+        fi
+        # Verify the file exists without prompting if sudo credentials are already cached
+        if ! sudo -n true >/dev/null 2>&1 || sudo -n test -s "$login_wp" >/dev/null 2>&1; then
+            return 3
+        fi
+    fi
+
+    if $DRY_RUN; then
+        echo "  [dry-run] sudo install $lock_wp -> $login_wp"
+        echo "  [dry-run] sudo set /etc/plasmalogin.conf Image & PreviewImage -> $expected_uri"
+        return 0
+    fi
+
+    local cur_img=""
+    if command -v kreadconfig6 >/dev/null 2>&1 && [ -f /etc/plasmalogin.conf ]; then
+        cur_img="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image 2>/dev/null || true)"
+        cur_img="$(basename "${cur_img#file://}")"
+    fi
+
+    if [ ! -t 0 ] && ! sudo -n true >/dev/null 2>&1; then
+        warn "Skipped login screen wallpaper (non-interactive shell; sudo requires a password)."
+        [ -n "$cur_img" ] && warn "Login screen is still set to '$cur_img'. Run 'theme $THEME_ID' in a terminal to sync."
+        return 1
+    fi
+
+    log "Syncing Plasma Login screen wallpaper to $(basename "$lock_wp") (sudo required)..."
+    if sudo -p "[sudo] Password for %p (update login screen wallpaper): " sh -c '
+        set -e
+        lock_wp="$1"
+        login_dir="$2"
+        login_wp="$3"
+        expected_uri="file://$login_wp"
+        install -d -o plasmalogin -g plasmalogin -m 0755 "$login_dir"
+        install -o plasmalogin -g plasmalogin -m 0644 "$lock_wp" "$login_wp"
+        find "$login_dir" -maxdepth 1 -type f -name "*-lock.*" ! -path "$login_wp" -delete
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --key WallpaperPlugin "org.kde.image"
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$expected_uri"
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$expected_uri"
+        chmod 0644 /etc/plasmalogin.conf
+        if command -v restorecon >/dev/null 2>&1; then
+            restorecon -F /etc/plasmalogin.conf "$login_dir" "$login_wp" >/dev/null 2>&1 || true
+        fi
+    ' _ "$lock_wp" "$login_dir" "$login_wp"; then
+        return 0
+    fi
+
+    warn "Login screen wallpaper was NOT updated${cur_img:+ (still set to '$cur_img')}."
+    warn "Run 'theme $THEME_ID' and enter your sudo password to sync it."
+    return 1
+}
+
 apply_kde_wallpapers() {
     $DO_WALLPAPER || return 0
-    [ "${XDG_CURRENT_DESKTOP:-}" = "KDE" ] || return 0
+    is_kde_session || return 0
 
     local desktop_wp="" lock_wp=""
     desktop_wp="$(find_wallpaper desktop || true)"
@@ -143,6 +230,9 @@ apply_kde_wallpapers() {
     if $DRY_RUN; then
         [ -n "$desktop_wp" ] && echo "  [dry-run] plasma-apply-wallpaperimage $desktop_wp"
         [ -n "$lock_wp" ]    && echo "  [dry-run] set kscreenlockerrc Image & PreviewImage -> file://$lock_wp"
+        if [ -n "$lock_wp" ]; then
+            apply_plasmalogin_wallpaper "$lock_wp" || true
+        fi
         return 0
     fi
 
@@ -164,11 +254,29 @@ apply_kde_wallpapers() {
         fi
     fi
 
+    if [ -n "$lock_wp" ]; then
+        local login_rc=0
+        apply_plasmalogin_wallpaper "$lock_wp" || login_rc=$?
+        case "$login_rc" in
+            0) applied+=("login screen") ;;
+            3) applied+=("login screen (already synced)") ;;
+        esac
+    fi
+
     if [ "${#applied[@]}" -gt 0 ]; then
-        local joined="${applied[0]}"
-        if [ "${#applied[@]}" -gt 1 ]; then
-            joined="${applied[0]} & ${applied[1]}"
-        fi
+        local joined=""
+        case "${#applied[@]}" in
+            1) joined="${applied[0]}" ;;
+            2) joined="${applied[0]} & ${applied[1]}" ;;
+            *)
+                local i
+                for ((i = 0; i < ${#applied[@]} - 1; i++)); do
+                    [ "$i" -gt 0 ] && joined+=", "
+                    joined+="${applied[$i]}"
+                done
+                joined+=" & ${applied[-1]}"
+                ;;
+        esac
         log "Updated KDE wallpapers ($joined)."
     fi
 }
@@ -579,9 +687,9 @@ EOF
         tmux source-file "$HOME/.config/tmux/tmux.conf" >/dev/null 2>&1 || true
     fi
 
+    apply_kde_wallpapers
     log "Applied theme: $THEME_NAME ($THEME_SUBTITLE)"
     printf "  "; swatch "$BG" "$SURFACE" "$SEL" "$PRIMARY" "$SECONDARY" "$TERTIARY"; printf "\n"
-    apply_kde_wallpapers
     log "Kitty & tmux reloaded live. Run 'reload' in open Fish shells to refresh prompt/syntax colors."
 }
 
@@ -598,5 +706,6 @@ if [ -z "$CHOSEN" ]; then
     fi
 fi
 
+CHOSEN="${CHOSEN,,}"
 load_palette "$CHOSEN"
 generate_configs

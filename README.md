@@ -109,7 +109,7 @@ All configs include inline `# Toggle:` comments for quick adjustments.
 
 ## Module Guides
 
-- **[Hololive VTuber Themes (`themes/`)](themes/README.md)** — interactive color palette switcher covering Kitty, Fish, Starship, btop, tmux, git-delta, Yazi, Lazygit, and KDE desktop/lock screen wallpapers. *(Prompts during `./install.sh`; switch anytime with `theme`.)*
+- **[Hololive VTuber Themes (`themes/`)](themes/README.md)** — interactive color palette switcher covering Kitty, Fish, Starship, btop, tmux, git-delta, Yazi, Lazygit, and KDE desktop/lock/login screen wallpapers. *(Prompts during `./install.sh`; switch anytime with `theme`.)*
 - **[Google Drive (`gdrive/`)](gdrive/README.md)** — `rclone` mount (`~/GoogleDrive`), OAuth login, Nautilus/Dolphin bookmarks, and LibreOffice Drive notes. *(On by default; skip with `--no-gdrive`.)*
 - **[LibreOffice (`libreoffice/`)](libreoffice/README.md)** — custom `Microsoft 365 Dark` theme, Tabbed Ribbon, `.docx`/`.xlsx`/`.pptx` defaults, `Calibri` (`Carlito`), `Excel A1` syntax, and Drive lock/temp fixes. *(On by default; skip with `--no-libreoffice`.)*
 - **[KDE Plasma 6 (`kde/`)](kde/README.md)** — Fedora Dark look & feel, KWin tiling, shortcuts, custom plasmoids, wallpapers, and `--save` snapshotting. *(Opt-in via `--with-kde`.)*

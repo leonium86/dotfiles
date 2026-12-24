@@ -487,6 +487,92 @@ for item in clear_first + apply_list:
 PY
 }
 
+is_kde_session() {
+    case ":${XDG_CURRENT_DESKTOP:-}:" in
+        *:KDE:*) return 0 ;;
+        *)       return 1 ;;
+    esac
+}
+
+plasmalogin_conf_matches() {
+    local expected_uri="$1"
+    [ -f /etc/plasmalogin.conf ] || return 1
+    command -v kreadconfig6 >/dev/null 2>&1 || return 1
+    local cur_plugin cur_img cur_preview
+    cur_plugin="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --key WallpaperPlugin 2>/dev/null || true)"
+    cur_img="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image 2>/dev/null || true)"
+    cur_preview="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage 2>/dev/null || true)"
+    [ "$cur_plugin" = "org.kde.image" ] && [ "$cur_img" = "$expected_uri" ] && [ "$cur_preview" = "$expected_uri" ]
+}
+
+# Return codes: 0 = updated, 1 = failed/cancelled, 2 = not applicable, 3 = already synced
+apply_plasmalogin_wallpaper() {
+    local lock_wp="$1"
+    [ -f "$lock_wp" ] || return 2
+    if [ ! -e /usr/bin/plasmalogin ] && [ ! -f /etc/plasmalogin.conf ]; then
+        return 2
+    fi
+    command -v kwriteconfig6 >/dev/null 2>&1 || return 2
+    command -v sudo >/dev/null 2>&1 || return 2
+
+    local login_dir="/var/lib/plasmalogin/wallpapers"
+    local login_wp="$login_dir/$(basename "$lock_wp")"
+    local expected_uri="file://$login_wp"
+
+    if plasmalogin_conf_matches "$expected_uri"; then
+        if $DRY_RUN; then
+            echo "  [dry-run] login screen wallpaper already set to $expected_uri (skip sudo)"
+            return 3
+        fi
+        if ! sudo -n true >/dev/null 2>&1 || sudo -n test -s "$login_wp" >/dev/null 2>&1; then
+            log "Plasma Login screen wallpaper already set to $(basename "$lock_wp")."
+            return 3
+        fi
+    fi
+
+    if $DRY_RUN; then
+        echo "  [dry-run] sudo install $lock_wp -> $login_wp"
+        echo "  [dry-run] sudo set /etc/plasmalogin.conf Image & PreviewImage -> $expected_uri"
+        return 0
+    fi
+
+    local cur_img=""
+    if command -v kreadconfig6 >/dev/null 2>&1 && [ -f /etc/plasmalogin.conf ]; then
+        cur_img="$(kreadconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image 2>/dev/null || true)"
+        cur_img="$(basename "${cur_img#file://}")"
+    fi
+
+    if [ ! -t 0 ] && ! sudo -n true >/dev/null 2>&1; then
+        warn "Skipped login screen wallpaper (non-interactive shell; sudo requires a password)."
+        [ -n "$cur_img" ] && warn "Login screen is still set to '$cur_img'. Re-run in a terminal to sync."
+        return 1
+    fi
+
+    log "Syncing Plasma Login screen wallpaper to $(basename "$lock_wp") (sudo required)..."
+    if sudo -p "[sudo] Password for %p (update login screen wallpaper): " sh -c '
+        set -e
+        lock_wp="$1"
+        login_dir="$2"
+        login_wp="$3"
+        expected_uri="file://$login_wp"
+        install -d -o plasmalogin -g plasmalogin -m 0755 "$login_dir"
+        install -o plasmalogin -g plasmalogin -m 0644 "$lock_wp" "$login_wp"
+        find "$login_dir" -maxdepth 1 -type f -name "*-lock.*" ! -path "$login_wp" -delete
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --key WallpaperPlugin "org.kde.image"
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$expected_uri"
+        kwriteconfig6 --file /etc/plasmalogin.conf --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "$expected_uri"
+        chmod 0644 /etc/plasmalogin.conf
+        if command -v restorecon >/dev/null 2>&1; then
+            restorecon -F /etc/plasmalogin.conf "$login_dir" "$login_wp" >/dev/null 2>&1 || true
+        fi
+    ' _ "$lock_wp" "$login_dir" "$login_wp"; then
+        return 0
+    fi
+
+    warn "Login screen wallpaper was NOT updated${cur_img:+ (still set to '$cur_img')}."
+    return 1
+}
+
 do_install() {
     log "Installing KDE wallpapers to $WALLPAPER_DEST..."
     run mkdir -p "$WALLPAPER_DEST"
@@ -575,7 +661,7 @@ do_install() {
         fi
     fi
 
-    if ! $DRY_RUN && [ "${XDG_CURRENT_DESKTOP:-}" = "KDE" ]; then
+    if ! $DRY_RUN && is_kde_session; then
         if command -v kbuildsycoca6 >/dev/null 2>&1; then
             kbuildsycoca6 >/dev/null 2>&1 || true
         fi
@@ -597,9 +683,17 @@ do_install() {
             kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$lock_wp" || true
             kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "file://$lock_wp" || true
         fi
+        apply_plasmalogin_wallpaper "$lock_wp" || true
         log "KDE config and shortcuts applied live. Log out and back in to reload panel/applet theme changes."
     else
         apply_shortcuts_file_merge
+        if $DRY_RUN && is_kde_session; then
+            local active_theme="fauna"
+            if [ -f "$HOME/.config/dotfiles-theme/current" ]; then
+                active_theme="$(tr -d '[:space:]' < "$HOME/.config/dotfiles-theme/current")"
+            fi
+            apply_plasmalogin_wallpaper "$WALLPAPER_DEST/themes/${active_theme}-lock.webp" || true
+        fi
         log "KDE config installed."
     fi
 }
