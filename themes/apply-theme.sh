@@ -6,6 +6,7 @@
 #   ./themes/apply-theme.sh                  # Interactive picker with live color swatches
 #   ./themes/apply-theme.sh <theme>          # Apply a theme non-interactively
 #   ./themes/apply-theme.sh --list           # List all available themes with swatches
+#   ./themes/apply-theme.sh --no-wallpaper   # Skip updating KDE desktop & lock screen wallpapers
 #   ./themes/apply-theme.sh --dry-run <name> # Preview generated target paths
 # =============================================================================
 
@@ -16,20 +17,24 @@ PALETTES_DIR="$THEMES_DIR/palettes"
 OUT_DIR="$HOME/.config/dotfiles-theme"
 BTOP_THEME_FILE="$HOME/.config/btop/themes/hololive-active.theme"
 YAZI_THEME_FILE="$HOME/.config/yazi/theme.toml"
+INSTALLED_WALLPAPER_DIR="$HOME/.local/share/wallpapers/dotfiles/themes"
+REPO_WALLPAPER_DIR="$THEMES_DIR/../kde/wallpapers/themes"
 
 # Display order for the interactive menu
 THEME_ORDER=(fauna suisei gura calli ina miko pekora kronii)
 
 DRY_RUN=false
+DO_WALLPAPER=true
 MODE="apply"
 CHOSEN=""
 
 for arg in "$@"; do
     case "$arg" in
-        --list)    MODE="list" ;;
-        --dry-run) DRY_RUN=true ;;
+        --list)         MODE="list" ;;
+        --dry-run)      DRY_RUN=true ;;
+        --no-wallpaper) DO_WALLPAPER=false ;;
         -h|--help)
-            sed -n '2,9p' "$0"
+            sed -n '2,10p' "$0"
             exit 0
             ;;
         -*)
@@ -112,6 +117,62 @@ prompt_theme() {
     fi
 }
 
+find_wallpaper() {
+    local role="$1"
+    local dir ext candidate
+    for dir in "$INSTALLED_WALLPAPER_DIR" "$REPO_WALLPAPER_DIR"; do
+        for ext in webp jpg jpeg png; do
+            candidate="$dir/${THEME_ID}-${role}.${ext}"
+            if [ -f "$candidate" ]; then
+                printf "%s\n" "$candidate"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+apply_kde_wallpapers() {
+    $DO_WALLPAPER || return 0
+    [ "${XDG_CURRENT_DESKTOP:-}" = "KDE" ] || return 0
+
+    local desktop_wp="" lock_wp=""
+    desktop_wp="$(find_wallpaper desktop || true)"
+    lock_wp="$(find_wallpaper lock || true)"
+
+    if $DRY_RUN; then
+        [ -n "$desktop_wp" ] && echo "  [dry-run] plasma-apply-wallpaperimage $desktop_wp"
+        [ -n "$lock_wp" ]    && echo "  [dry-run] set kscreenlockerrc Image & PreviewImage -> file://$lock_wp"
+        return 0
+    fi
+
+    local applied=()
+    if [ -n "$desktop_wp" ] && command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
+        if plasma-apply-wallpaperimage "$desktop_wp" >/dev/null 2>&1; then
+            applied+=("desktop")
+        else
+            warn "Could not apply desktop wallpaper: $desktop_wp"
+        fi
+    fi
+
+    if [ -n "$lock_wp" ] && command -v kwriteconfig6 >/dev/null 2>&1; then
+        if kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$lock_wp" &&
+           kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "file://$lock_wp"; then
+            applied+=("lock screen")
+        else
+            warn "Could not apply lock screen wallpaper: $lock_wp"
+        fi
+    fi
+
+    if [ "${#applied[@]}" -gt 0 ]; then
+        local joined="${applied[0]}"
+        if [ "${#applied[@]}" -gt 1 ]; then
+            joined="${applied[0]} & ${applied[1]}"
+        fi
+        log "Updated KDE wallpapers ($joined)."
+    fi
+}
+
 generate_configs() {
     if $DRY_RUN; then
         log "[dry-run] Would apply theme: $THEME_NAME ($THEME_ID) — $THEME_SUBTITLE"
@@ -124,6 +185,7 @@ generate_configs() {
         echo "  [dry-run] write $OUT_DIR/current"
         echo "  [dry-run] write $BTOP_THEME_FILE"
         echo "  [dry-run] write $YAZI_THEME_FILE"
+        apply_kde_wallpapers
         return
     fi
 
@@ -519,6 +581,7 @@ EOF
 
     log "Applied theme: $THEME_NAME ($THEME_SUBTITLE)"
     printf "  "; swatch "$BG" "$SURFACE" "$SEL" "$PRIMARY" "$SECONDARY" "$TERTIARY"; printf "\n"
+    apply_kde_wallpapers
     log "Kitty & tmux reloaded live. Run 'reload' in open Fish shells to refresh prompt/syntax colors."
 }
 

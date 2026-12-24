@@ -16,7 +16,7 @@ plugin=org.kde.plasma.folder
 wallpaperplugin=org.kde.image
 
 [Containments][1][Wallpaper][org.kde.image][General]
-Image=file://__WALLPAPER_DIR__/1361265.png
+Image=file://__WALLPAPER_DIR__/themes/fauna-desktop.webp
 SlidePaths=/usr/share/wallpapers/
 
 [Containments][2]

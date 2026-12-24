@@ -1,15 +1,16 @@
 # Hololive VTuber Themes (`themes/`)
 
-Interactive terminal/dev color theme system covering **Kitty**, **Fish**, **Starship**, **btop**, **tmux**, **git-delta**, **Yazi**, and **Lazygit**.
+Interactive terminal/dev color theme system covering **Kitty**, **Fish**, **Starship**, **btop**, **tmux**, **git-delta**, **Yazi**, **Lazygit**, and **KDE Plasma 6 desktop & lock screen wallpapers**.
 
 During `./install.sh`, you're prompted to pick a theme with live truecolor swatches right in the terminal. You can switch anytime afterward without dirtying `git status` — generated theme files live under `~/.config/dotfiles-theme/`.
 
 ## Usage
 
 ```bash
-./themes/apply-theme.sh              # Interactive picker with live color swatches
-./themes/apply-theme.sh suisei       # Apply a theme directly
-./themes/apply-theme.sh --list       # List available themes
+./themes/apply-theme.sh                  # Interactive picker with live color swatches
+./themes/apply-theme.sh suisei           # Apply a theme directly (+ KDE wallpapers)
+./themes/apply-theme.sh --no-wallpaper gura
+./themes/apply-theme.sh --list           # List available themes
 ./themes/apply-theme.sh --dry-run gura
 ```
 
@@ -38,6 +39,7 @@ Inside Fish, you can also run `theme` (or `theme calli`) as a shortcut.
 - `~/.config/dotfiles-theme/lazygit.yml`
 - `~/.config/btop/themes/hololive-active.theme`
 - `~/.config/yazi/theme.toml`
+- **KDE Plasma 6 (when `XDG_CURRENT_DESKTOP=KDE`):** sets desktop wallpaper via `plasma-apply-wallpaperimage` and lock screen (`Image` & `PreviewImage`) in `~/.config/kscreenlockerrc` using `themes/<id>-desktop.webp` and `<id>-lock.webp` (installed to `~/.local/share/wallpapers/dotfiles/themes/`, falling back to `kde/wallpapers/themes/`). Skip with `--no-wallpaper`.
 
 ## Adding a New Palette
 

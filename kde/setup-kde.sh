@@ -494,6 +494,13 @@ do_install() {
         [ -f "$img" ] || continue
         install_file_if_changed "$img" "$WALLPAPER_DEST/$(basename "$img")"
     done
+    if [ -d "$WALLPAPER_SRC/themes" ]; then
+        run mkdir -p "$WALLPAPER_DEST/themes"
+        for img in "$WALLPAPER_SRC/themes"/*; do
+            [ -f "$img" ] || continue
+            install_file_if_changed "$img" "$WALLPAPER_DEST/themes/$(basename "$img")"
+        done
+    fi
 
     log "Installing custom KDE plasmoids to $PLASMOID_DEST..."
     run mkdir -p "$PLASMOID_DEST"
@@ -577,8 +584,18 @@ do_install() {
         if ! apply_shortcuts_live; then
             apply_shortcuts_file_merge
         fi
-        if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f "$WALLPAPER_DEST/1361265.png" ]; then
-            plasma-apply-wallpaperimage "$WALLPAPER_DEST/1361265.png" >/dev/null 2>&1 || true
+        local active_theme="fauna"
+        if [ -f "$HOME/.config/dotfiles-theme/current" ]; then
+            active_theme="$(tr -d '[:space:]' < "$HOME/.config/dotfiles-theme/current")"
+        fi
+        local desk_wp="$WALLPAPER_DEST/themes/${active_theme}-desktop.webp"
+        local lock_wp="$WALLPAPER_DEST/themes/${active_theme}-lock.webp"
+        if command -v plasma-apply-wallpaperimage >/dev/null 2>&1 && [ -f "$desk_wp" ]; then
+            plasma-apply-wallpaperimage "$desk_wp" >/dev/null 2>&1 || true
+        fi
+        if command -v kwriteconfig6 >/dev/null 2>&1 && [ -f "$lock_wp" ]; then
+            kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "file://$lock_wp" || true
+            kwriteconfig6 --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key PreviewImage "file://$lock_wp" || true
         fi
         log "KDE config and shortcuts applied live. Log out and back in to reload panel/applet theme changes."
     else

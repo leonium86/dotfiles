@@ -22,7 +22,7 @@ Optional **KDE Plasma 6** desktop preferences, GTK dark theme settings, custom p
 | `plasmoids/` | `AndromedaLauncher`, `org.kde.netspeedWidget`, and `org.kde.olib.thermalmonitor` |
 | `kwin-scripts/` | `win11-window-shortcuts` (smart `Meta+Up`/`Down`/`Shift+Down` snapping and `Meta+Ctrl+D`/`F4` virtual desktops) |
 | `applications/` | `btop.desktop` override binding `Ctrl+Shift+Esc` to `btop++` |
-| `wallpapers/` | Desktop (`1361265.png`) and lock screen (`1361267.png`) wallpapers installed to `~/.local/share/wallpapers/dotfiles/` |
+| `wallpapers/themes/` | Optimized WebP desktop (`<id>-desktop.webp`) and lock screen (`<id>-lock.webp`) wallpapers for all 8 Hololive VTuber themes, installed to `~/.local/share/wallpapers/dotfiles/themes/` and switched automatically by `themes/apply-theme.sh` |
 
 ## Notable Preferences
 
