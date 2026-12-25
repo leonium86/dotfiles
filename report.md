@@ -4,6 +4,25 @@
 
 ---
 
+## 2026-12-25 (f) — Persist Workflow & KDE Guardrails in `AGENTS.md`
+
+**Base commit:** `852b2f3` (`main`)  
+**Goal:** Persist the reusable behaviors learned from recent sessions via `/learn` so future sessions follow the completion workflow, theme invariants, and KDE Plasma 6 guardrails automatically.
+
+### What Changed
+- **[`AGENTS.md`](AGENTS.md):** Created repo-scoped rule file covering:
+  - Always updating `report.md`, committing, and pushing `origin/main` after changes (with `leonium86 <leonium86@users.noreply.github.com>` fallback if git identity is unset).
+  - Never committing generated runtime files.
+  - Hololive palette invariants (dark-mode only, distinct hue separation, model/wallpaper fidelity, `#RRGGBB` & WCAG checks).
+  - Key KDE Plasma 6.8.4 guardrails (`AccentColor` clearing, `hololive-active` overlay + cache flush, `frameContrast`, never editing `appletsrc` while `plasmashell` runs, compiled `Osd.qml`).
+- **`~/.gemini/config/AGENTS.md` (machine-local, outside git):** Added a 3-line pointer so sessions launched from `/home/leo` read and follow `~/dotfiles/AGENTS.md` and `~/dotfiles/report.md`.
+
+### Verification
+- Checked file sizes (both well under the 24 KB per-file rule cap).
+- Confirmed `AGENTS.md` and `report.md` are committed cleanly and pushed to `origin/main`.
+
+---
+
 ## 2026-12-25 (e) — Redesign All 8 Hololive Palettes for Pronounced Hue Separation & Model Faithfulness
 
 **Base commit:** `c00bd72` (`main`, uncommitted changes alongside `2026-12-25 (d)`)  
