@@ -21,14 +21,14 @@ Inside Fish, you can also run `theme` (or `theme calli`) as a shortcut.
 
 | ID | VTuber | Palette |
 | :--- | :--- | :--- |
-| `fauna` | **Ceres Fauna** *(default)* | Deep Pine & Luminous Teal |
-| `suisei` | **Hoshimachi Suisei** | Midnight Sapphire & Comet Cyan |
-| `gura` | **Gawr Gura** | Abyssal Ocean & Sharkfin Cyan |
-| `calli` | **Mori Calliope** | Obsidian & Reaper Rose |
-| `ina` | **Ninomae Ina'nis** | Void Ink & Eldritch Violet |
-| `miko` | **Sakura Miko** | Twilight Plum & Sakura Pink |
-| `pekora` | **Usada Pekora** | Indigo Night & Carrot Periwinkle |
-| `kronii` | **Ouro Kronii** | Clockwork Navy & Time Gold |
+| `fauna` | **Ceres Fauna** *(default)* | Deep Forest Moss & Antler Gold |
+| `suisei` | **Hoshimachi Suisei** | Starry Sapphire & Comet Gold |
+| `gura` | **Gawr Gura** | Abyssal Aqua & Sharkfin Coral |
+| `calli` | **Mori Calliope** | Obsidian Black & Reaper Crimson |
+| `ina` | **Ninomae Ina'nis** | Void Ink & Tako Halo Gold |
+| `miko` | **Sakura Miko** | Sakura Blossom & Shrine Gold |
+| `pekora` | **Usada Pekora** | Carrot Orange & Bunny Periwinkle |
+| `kronii` | **Ouro Kronii** | Midnight Navy & Clockwork Gold |
 
 ## Generated Targets
 
@@ -42,8 +42,9 @@ Inside Fish, you can also run `theme` (or `theme calli`) as a shortcut.
 - `~/.config/btop/themes/hololive-active.theme`
 - `~/.config/yazi/theme.toml`
 - `~/.local/share/color-schemes/Hololive-<id>.colors` *(generated dark-mode KDE color scheme; `[Colors:Selection]` uses `$SEL`/`$FG_BRIGHT`, `[Colors:Header]` & `[WM]` map `$SURFACE`/`$BG_DARK`/`$PRIMARY`, `[KDE]` sets `frameContrast=0.38`)*
+- `~/.local/share/plasma/desktoptheme/hololive-active/` *(lightweight SVG-free Plasma desktop theme overlay inheriting Breeze SVGs; overrides `[Colors:Window]` `ForegroundNormal`→`$PRIMARY` & `ForegroundInactive`→`$SECONDARY` so panel letters & symbolic icons match the active theme while Qt/GTK apps and popup views keep readable `$FG`)*
 - **KDE Plasma 6 (when `XDG_CURRENT_DESKTOP=KDE`):**
-  - Keeps desktop theme on `default` so the panel, tooltips, and popups inherit `kdeglobals` automatically (along with GTK3/4 via `colorreload-gtk-module`).
+  - Applies `hololive-active` via `plasma-apply-desktoptheme` (flushing `~/.cache/plasma_theme_hololive-active*.kcache` and bouncing via `default` when re-applying so panel letters, clock, tray & symbolic icons re-tint live without restarting `plasmashell`).
   - Applies `Hololive-<id>` via `plasma-apply-colorscheme` (clearing any stale `AccentColor` override first so Plasma never re-tints `[Colors:Selection]` or `DecorationFocus` with the previous theme), sets `frameContrast=0.38` in `kdeglobals`, ensures `OutlineEnabled=true` & `RoundedCorners=true` in `~/.config/breezerc`, and calls `KWin.reconfigure`.
   - Pushes `useCustomGlow=true`, `glowColor1`/`glowColor2` (`$PRIMARY`/`$SECONDARY`), `avatarGradient1/2/3` (`$GRAD_A`/`$GRAD_B`/`$GRAD_C`), and `indicatorColor` (`$PRIMARY`) to live `AndromedaLauncher` widgets via `PlasmaShell.evaluateScript` (never edits `appletsrc` directly while `plasmashell` runs).
   - Skip colors/outlines/launcher sync with `--no-kde-colors`.

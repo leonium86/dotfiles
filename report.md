@@ -4,6 +4,66 @@
 
 ---
 
+## 2026-12-25 (e) — Redesign All 8 Hololive Palettes for Pronounced Hue Separation & Model Faithfulness
+
+**Base commit:** `c00bd72` (`main`, uncommitted changes alongside `2026-12-25 (d)`)  
+**Issue reported:** Existing themes looked too similar (four dark-navy blues: `suisei`/`gura`/`pekora`/`kronii`; two dark-plum pinks: `calli`/`miko`; teal-heavy `fauna`). Wanted each palette to be more pronounced and unmistakably distinct while staying faithful to each VTuber's official model (and matching the repo's wallpapers).
+
+### What Changed
+- Reworked all 8 files in [`themes/palettes/`](themes/palettes/) (`BG`, `BG_DARK`, `SURFACE`, `SEL`, `FG`, `FG_BRIGHT`, `MUTED`, `DIM`, `PRIMARY`, `SECONDARY`, `TERTIARY`, `OK`/`WARN`/`ERR`, ANSI `C0–C15`, `GRAD_*`) so each talent owns a unique slice of the 360° color wheel (minimum primary hue gap **22°**, `pekora` 25° → `kronii` 48°):
+  - **`fauna`** (*Deep Forest Moss & Antler Gold*): shifted from cyan-teal to emerald `#52e081` + sunlit moss `#d4e67b` + antler gold `#e8b954` on moss `#0a140e` (140°).
+  - **`suisei`** (*Starry Sapphire & Comet Gold*): royal comet blue `#3b9eff` + star gold `#ffd84d` + crimson ribbon `#ff4d6d` on midnight indigo `#080e21` (210°).
+  - **`gura`** (*Abyssal Aqua & Sharkfin Coral*): electric aqua `#00e0f5` + coral red `#ff5c77` + foam `#8ff4ff` on deep ocean teal `#06141c` (185°).
+  - **`calli`** (*Obsidian Black & Reaper Crimson*): separated from `miko` with cold obsidian `#0e090a` + blood crimson `#ff3b52` + dusty rose hair `#ff9eb5` + scythe gold `#f5c542` (353°).
+  - **`ina`** (*Void Ink & Tako Halo Gold*): vivid amethyst `#b96eff` + tako halo amber-gold `#e6b84c` + lavender `#e0b8ff` on void ink purple `#110a1c` (271°).
+  - **`miko`** (*Sakura Blossom & Shrine Gold*): warm blossom plum `#1a0d16` + bright sakura pink `#ff6ec7` + suzu bell gold `#ffd166` + vermilion `#ff4757` (323°).
+  - **`pekora`** (*Carrot Orange & Bunny Periwinkle*): vivid carrot orange `#ff7a1a` + bunny periwinkle `#7ea6ff` + crimson `#ff4d6d` on midnight blue `#0b0e1e` (25°).
+  - **`kronii`** (*Midnight Navy & Clockwork Gold*): Ouro clockwork gold `#f5d042` + sapphire hair `#5498ff` + pale gold `#ffea8f` on jet-midnight navy `#080c17` (48°).
+- **[`themes/README.md`](themes/README.md):** Updated the Available Themes subtitle table to match.
+
+### Verification
+- Python validation confirmed all required keys and `#RRGGBB` format across all 8 palettes.
+- WCAG contrast check passed across every theme (`PRIMARY`/`BG`: 5.65–13.00:1, `SECONDARY`/`BG`: 6.27–13.86:1, `PRIMARY`/`SURFACE`: 5.25–11.77:1, `FG`/`BG`: 15.81–16.65:1, `FG_BRIGHT`/`SEL`: 9.71–14.74:1).
+- Cycled all 8 themes live (`--no-wallpaper`) and visually inspected the stacked panel capture (`all_8_panels.png`); left live on `pekora`.
+
+---
+
+## 2026-12-25 (d) — Theme Panel Letters & Symbolic Icons + Diagnose Plasma 6.8.4 Clipped OSD
+
+**Base commit:** `c00bd72` (`main`)  
+**Issues reported:**
+1. Volume/brightness flyout OSD was clipped vertically in half (`20 px` tall).
+2. Panel letters and symbolic icons (clock, thermal monitor, netspeed, tray, `AndromedaLauncher` button, show desktop) stayed plain off-white (`$FG`) instead of matching the active palette.
+
+### Findings & Root Causes
+1. **Clipped OSD (`20 px` tall):**
+   - KWin probe confirmed `org.kde.plasmashell` (`osd=true`) had `geom={"x":544,"y":482,"w":278,"h":20}` and `min={"w":20,"h":20}` for both `volumeChanged` and single-line `showText` (deterministic across `miko` and `pekora`).
+   - Upstream cause: Plasma `6.8.4-2`'s newly rewritten `Osd.qml` (`/usr/lib64/qt6/qml/org/kde/plasma/workspace/osd/Osd.qml`, compiled into `libplasmashell_osd.so`) binds `height: mainItem.implicitHeight + topPadding + bottomPadding` with no minimum height fallback, unlike `width` (`Math.max(..., Kirigami.Units.gridUnit * 15)`). On initial open after `plasmashell` restart (`21:08:25`), `OsdWindow` got stuck at its `20 px` minimum until a height change forced layout re-evaluation.
+   - Triggering a 4-line `showText` (`h=100`) snapped it back; subsequent `volumeChanged`, `brightnessChanged`, single-line `showText`, hiding/reopening, `apply-theme.sh`, and a fresh `plasmashell` restart all stayed at the correct **`h=40 px`**. No hacky fake popup was added to `apply-theme.sh`.
+2. **Unthemed panel text & symbolic icons:**
+   - Using Plasma's `default` desktop theme made panels pull `[Colors:Window] ForegroundNormal` directly from `kdeglobals`, which is intentionally near-white (`$FG`) for Qt/GTK app legibility.
+   - All 8 palettes pass strong WCAG contrast against `BG` (`PRIMARY`: 5.24–10.03:1, `SECONDARY`: 7.58–13.08:1; on `SURFACE`: `PRIMARY` 4.71–8.82:1).
+
+### What Changed
+- **[`themes/apply-theme.sh`](themes/apply-theme.sh):**
+  - Added `DESKTOP_THEME_ID="hololive-active"` and `DESKTOP_THEME_DIR="$HOME/.local/share/plasma/desktoptheme/$DESKTOP_THEME_ID"`.
+  - In `apply_kde_colorscheme()` (still gated by `--no-kde-colors`), generates a lightweight SVG-free Plasma desktop theme overlay (`metadata.json`, `plasmarc`, `colors`) that inherits Breeze SVGs from `default`.
+  - Overrides **only** `[Colors:Window]` `ForegroundNormal=$primary` and `ForegroundInactive=$secondary` in the overlay's `colors` file — tinting panel text and all symbolic panel icons (`AndromedaLauncher`, `netspeedWidget`, `thermalmonitor`, system tray, ThinkPad fan icon, digital clock, show desktop, OSD) while keeping Qt/GTK apps and popup views/buttons/tooltips on readable `$FG`.
+  - Clears `~/.cache/plasma_theme_hololive-active*.kcache` and applies `hololive-active` via `plasma-apply-desktoptheme` (bouncing via `default` when already active) for instant live updates with zero `plasmashell` restarts.
+- **[`themes/README.md`](themes/README.md):** Documented `~/.local/share/plasma/desktoptheme/hololive-active/`.
+
+### Verification
+- `bash -n themes/apply-theme.sh` passed.
+- Verified live switch `pekora` → `miko` → `pekora` (`--no-wallpaper`) with `plasmashell` PID unchanged (`32086` → `32086`) and zero new journal entries.
+- Captured & visually inspected panel crops for both `pekora` (`#818cf8`) and `miko` (`#f472b6`) plus volume OSD (`#818cf8`, full `h=40 px` with speaker icon, bar, and `75%` unclipped).
+- Confirmed `OSDPROBE` stayed `{"x":544,"y":472,"w":278,"h":40}` after theme switch.
+
+### Gotcha to Remember
+- **Plasma 6.8.4 `Osd.qml` compiled into `libplasmashell_osd.so`:** User-space look-and-feel overrides no longer intercept the OSD. If the OSD ever gets stuck at `h=20 px` again after a `plasmashell` start, either restart `plasma-plasmashell.service` or send a transient multi-line `org.kde.osdService.showText` call to force `OsdWindow` to re-evaluate `height`.
+- **Desktop theme color cache:** Switching `hololive-active`'s `colors` file in-place requires deleting `~/.cache/plasma_theme_hololive-active*.kcache` and bouncing `default` → `hololive-active` via `plasma-apply-desktoptheme`.
+
+---
+
 ## 2026-12-25 (c) — Full Dark-Mode KDE Theming (Windows, Panel, GTK, Breeze Outline & `AndromedaLauncher` Option B)
 
 **Base commit:** `5a72de6` (`main`)  

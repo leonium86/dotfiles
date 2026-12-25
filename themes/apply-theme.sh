@@ -21,6 +21,8 @@ YAZI_THEME_FILE="$HOME/.config/yazi/theme.toml"
 FASTFETCH_SRC_FILE="$THEMES_DIR/../fastfetch/config.jsonc"
 FASTFETCH_THEME_FILE="$OUT_DIR/fastfetch.jsonc"
 COLOR_SCHEME_DIR="$HOME/.local/share/color-schemes"
+DESKTOP_THEME_ID="hololive-active"
+DESKTOP_THEME_DIR="$HOME/.local/share/plasma/desktoptheme/$DESKTOP_THEME_ID"
 INSTALLED_WALLPAPER_DIR="$HOME/.local/share/wallpapers/dotfiles/themes"
 REPO_WALLPAPER_DIR="$THEMES_DIR/../kde/wallpapers/themes"
 
@@ -358,9 +360,10 @@ apply_kde_colorscheme() {
 
     if $DRY_RUN; then
         echo "  [dry-run] write $scheme_file"
-        echo "  [dry-run] ensure Plasma desktop theme is 'default' (inherits kdeglobals)"
+        echo "  [dry-run] write $DESKTOP_THEME_DIR/{metadata.json,plasmarc,colors} (panel text & symbolic icons -> $PRIMARY)"
         echo "  [dry-run] clear stale kdeglobals [General] AccentColor"
         echo "  [dry-run] plasma-apply-colorscheme $scheme_id"
+        echo "  [dry-run] plasma-apply-desktoptheme $DESKTOP_THEME_ID"
         echo "  [dry-run] set kdeglobals [KDE] frameContrast=$FRAME_CONTRAST"
         echo "  [dry-run] set breezerc [Common] OutlineEnabled=true, RoundedCorners=true"
         echo "  [dry-run] KWin.reconfigure"
@@ -552,14 +555,43 @@ inactiveBlend=$dim
 inactiveForeground=$muted
 EOF
 
-    # Keep Plasma desktop theme on 'default' so panels/popups inherit kdeglobals
-    if command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
-        local cur_desktoptheme=""
-        cur_desktoptheme="$(plasma-apply-desktoptheme --list-themes 2>/dev/null | sed -n 's/^ \* \([^ ]*\).*/\1/p' | head -n 1 || true)"
-        if [ -n "$cur_desktoptheme" ] && [ "$cur_desktoptheme" != "default" ]; then
-            plasma-apply-desktoptheme default >/dev/null 2>&1 || warn "Could not switch Plasma desktop theme to 'default'."
-        fi
-    fi
+    # Generate a lightweight Plasma desktop theme overlay inheriting Breeze SVGs
+    # from 'default', tinting panel text & symbolic icons with $PRIMARY while
+    # keeping popup views/inputs/buttons/tooltips on readable $FG.
+    mkdir -p "$DESKTOP_THEME_DIR"
+    cat > "$DESKTOP_THEME_DIR/metadata.json" <<EOF
+{
+    "KPlugin": {
+        "Description": "Auto-generated Hololive panel & icon tint overlay inheriting Breeze",
+        "EnabledByDefault": true,
+        "Id": "$DESKTOP_THEME_ID",
+        "Name": "Hololive Active",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "5.0"
+}
+EOF
+    cat > "$DESKTOP_THEME_DIR/plasmarc" <<'EOF'
+[Wallpaper]
+defaultWallpaperTheme=Next
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
+
+[AdaptiveTransparency]
+enabled=true
+EOF
+    sed -e "s/^Name=.*/Name=Hololive Active/" \
+        -e "s/^ColorScheme=.*/ColorScheme=$DESKTOP_THEME_ID/" \
+        "$scheme_file" > "$DESKTOP_THEME_DIR/colors"
+    # Override ONLY [Colors:Window] foregrounds for Plasma shell (panel text &
+    # symbolic icons) so regular Qt/GTK apps keep $FG in kdeglobals.
+    awk -v pri="$primary" -v sec="$secondary" '
+        /^\[/ { in_win = ($0 == "[Colors:Window]") }
+        in_win && /^ForegroundNormal=/   { print "ForegroundNormal=" pri; next }
+        in_win && /^ForegroundInactive=/ { print "ForegroundInactive=" sec; next }
+        { print }
+    ' "$DESKTOP_THEME_DIR/colors" > "$DESKTOP_THEME_DIR/colors.tmp" && mv "$DESKTOP_THEME_DIR/colors.tmp" "$DESKTOP_THEME_DIR/colors"
 
     # Clear any stale AccentColor override BEFORE applying the color scheme,
     # otherwise Plasma 6 re-tints DecorationFocus/Selection with the previous
@@ -584,6 +616,18 @@ EOF
         fi
     else
         warn "plasma-apply-colorscheme not found; skipped KDE color scheme."
+    fi
+
+    # Apply Plasma desktop theme overlay live and flush cached SVG colors so
+    # panel letters and symbolic icons update immediately without restarting plasmashell.
+    if command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
+        rm -f "$HOME/.cache/plasma_theme_${DESKTOP_THEME_ID}"*.kcache
+        local cur_desktoptheme=""
+        cur_desktoptheme="$(plasma-apply-desktoptheme --list-themes 2>/dev/null | sed -n 's/^ \* \([^ ]*\).*/\1/p' | head -n 1 || true)"
+        if [ "$cur_desktoptheme" = "$DESKTOP_THEME_ID" ]; then
+            plasma-apply-desktoptheme default >/dev/null 2>&1 || true
+        fi
+        plasma-apply-desktoptheme "$DESKTOP_THEME_ID" >/dev/null 2>&1 || warn "Could not apply Plasma desktop theme '$DESKTOP_THEME_ID'."
     fi
 
     # Ensure tuned dark-mode Breeze outline intensity is active
