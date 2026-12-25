@@ -7,6 +7,7 @@
 #   ./themes/apply-theme.sh <theme>          # Apply a theme non-interactively
 #   ./themes/apply-theme.sh --list           # List all available themes with swatches
 #   ./themes/apply-theme.sh --no-wallpaper   # Skip updating KDE desktop, lock & login screen wallpapers
+#   ./themes/apply-theme.sh --no-kde-colors  # Skip updating KDE color scheme, outlines & launcher gradients
 #   ./themes/apply-theme.sh --dry-run <name> # Preview generated target paths
 # =============================================================================
 
@@ -19,24 +20,30 @@ BTOP_THEME_FILE="$HOME/.config/btop/themes/hololive-active.theme"
 YAZI_THEME_FILE="$HOME/.config/yazi/theme.toml"
 FASTFETCH_SRC_FILE="$THEMES_DIR/../fastfetch/config.jsonc"
 FASTFETCH_THEME_FILE="$OUT_DIR/fastfetch.jsonc"
+COLOR_SCHEME_DIR="$HOME/.local/share/color-schemes"
 INSTALLED_WALLPAPER_DIR="$HOME/.local/share/wallpapers/dotfiles/themes"
 REPO_WALLPAPER_DIR="$THEMES_DIR/../kde/wallpapers/themes"
 
-# Display order for the interactive menu
+# Preferred display order; any extra palettes/*.env files are auto-appended alphabetically
 THEME_ORDER=(fauna suisei gura calli ina miko pekora kronii)
+
+# Dark-mode Breeze outline intensity (kdeglobals [KDE] frameContrast, 0.0-1.0)
+FRAME_CONTRAST="0.38"
 
 DRY_RUN=false
 DO_WALLPAPER=true
+DO_KDE_COLORS=true
 MODE="apply"
 CHOSEN=""
 
 for arg in "$@"; do
     case "$arg" in
-        --list)         MODE="list" ;;
-        --dry-run)      DRY_RUN=true ;;
-        --no-wallpaper) DO_WALLPAPER=false ;;
+        --list)          MODE="list" ;;
+        --dry-run)       DRY_RUN=true ;;
+        --no-wallpaper)  DO_WALLPAPER=false ;;
+        --no-kde-colors) DO_KDE_COLORS=false ;;
         -h|--help)
-            sed -n '2,10p' "$0"
+            sed -n '2,11p' "$0"
             exit 0
             ;;
         -*)
@@ -57,6 +64,11 @@ hex_to_rgb() {
     printf "%d;%d;%d" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
 }
 
+hex_to_rgb_csv() {
+    local h="${1#\#}"
+    printf "%d,%d,%d" "0x${h:0:2}" "0x${h:2:2}" "0x${h:4:2}"
+}
+
 swatch() {
     local c
     for c in "$@"; do
@@ -65,6 +77,59 @@ swatch() {
 }
 
 strip_hash() { printf "%s" "${1#\#}"; }
+
+build_theme_list() {
+    AVAILABLE_THEMES=()
+    local -A seen=()
+    local id f
+    for id in "${THEME_ORDER[@]}"; do
+        if [ -f "$PALETTES_DIR/${id}.env" ]; then
+            AVAILABLE_THEMES+=("$id")
+            seen["$id"]=1
+        fi
+    done
+    local extras=()
+    for f in "$PALETTES_DIR"/*.env; do
+        [ -f "$f" ] || continue
+        id="$(basename "$f" .env)"
+        if [ -z "${seen[$id]:-}" ]; then
+            extras+=("$id")
+        fi
+    done
+    if [ "${#extras[@]}" -gt 0 ]; then
+        mapfile -t extras < <(printf '%s\n' "${extras[@]}" | sort)
+        AVAILABLE_THEMES+=("${extras[@]}")
+    fi
+}
+
+validate_palette() {
+    local required=(
+        THEME_ID THEME_NAME THEME_SUBTITLE
+        BG BG_DARK SURFACE SEL FG FG_BRIGHT MUTED DIM
+        PRIMARY SECONDARY TERTIARY OK WARN ERR
+        GRAD_A GRAD_B GRAD_C
+    )
+    local hex_keys=(
+        BG BG_DARK SURFACE SEL FG FG_BRIGHT MUTED DIM
+        PRIMARY SECONDARY TERTIARY OK WARN ERR
+        GRAD_A GRAD_B GRAD_C
+    )
+    local k v
+    for k in "${required[@]}"; do
+        v="${!k:-}"
+        if [ -z "$v" ]; then
+            echo "Palette '$THEME_ID' is missing required key: $k" >&2
+            exit 1
+        fi
+    done
+    for k in "${hex_keys[@]}"; do
+        v="${!k}"
+        if [[ ! "$v" =~ ^#[0-9a-fA-F]{6}$ ]]; then
+            echo "Palette '$THEME_ID' key '$k' must be #RRGGBB (got: '$v')" >&2
+            exit 1
+        fi
+    done
+}
 
 load_palette() {
     local id="$1"
@@ -75,15 +140,16 @@ load_palette() {
     fi
     # shellcheck disable=SC1090
     source "$file"
+    validate_palette
 }
 
 list_themes() {
+    build_theme_list
     local current=""
     [ -f "$OUT_DIR/current" ] && current="$(tr -d '[:space:]' < "$OUT_DIR/current")"
     printf "\n\033[1mAvailable Hololive VTuber Themes:\033[0m\n\n"
     local i=1 id
-    for id in "${THEME_ORDER[@]}"; do
-        [ -f "$PALETTES_DIR/${id}.env" ] || continue
+    for id in "${AVAILABLE_THEMES[@]}"; do
         (
             load_palette "$id"
             local marker=" "
@@ -105,15 +171,15 @@ prompt_theme() {
     fi
 
     local reply=""
-    printf "Choose a theme [1-%d or name, default: %s]: " "${#THEME_ORDER[@]}" "$default_id"
+    printf "Choose a theme [1-%d or name, default: %s]: " "${#AVAILABLE_THEMES[@]}" "$default_id"
     read -r reply || reply=""
     reply="${reply#"${reply%%[![:space:]]*}"}"
     reply="${reply%"${reply##*[![:space:]]}"}"
 
     if [ -z "$reply" ]; then
         CHOSEN="$default_id"
-    elif [[ "$reply" =~ ^[0-9]+$ ]] && [ "$reply" -ge 1 ] && [ "$reply" -le "${#THEME_ORDER[@]}" ]; then
-        CHOSEN="${THEME_ORDER[$((reply - 1))]}"
+    elif [[ "$reply" =~ ^[0-9]+$ ]] && [ "$reply" -ge 1 ] && [ "$reply" -le "${#AVAILABLE_THEMES[@]}" ]; then
+        CHOSEN="${AVAILABLE_THEMES[$((reply - 1))]}"
     else
         CHOSEN="${reply,,}"
     fi
@@ -283,6 +349,311 @@ apply_kde_wallpapers() {
     fi
 }
 
+apply_kde_colorscheme() {
+    $DO_KDE_COLORS || return 0
+    is_kde_session || return 0
+
+    local scheme_id="Hololive-${THEME_ID}"
+    local scheme_file="$COLOR_SCHEME_DIR/${scheme_id}.colors"
+
+    if $DRY_RUN; then
+        echo "  [dry-run] write $scheme_file"
+        echo "  [dry-run] ensure Plasma desktop theme is 'default' (inherits kdeglobals)"
+        echo "  [dry-run] clear stale kdeglobals [General] AccentColor"
+        echo "  [dry-run] plasma-apply-colorscheme $scheme_id"
+        echo "  [dry-run] set kdeglobals [KDE] frameContrast=$FRAME_CONTRAST"
+        echo "  [dry-run] set breezerc [Common] OutlineEnabled=true, RoundedCorners=true"
+        echo "  [dry-run] KWin.reconfigure"
+        return 0
+    fi
+
+    local bg bg_dark surface sel fg fg_bright muted dim
+    local primary secondary ok warn err
+    bg="$(hex_to_rgb_csv "$BG")"
+    bg_dark="$(hex_to_rgb_csv "$BG_DARK")"
+    surface="$(hex_to_rgb_csv "$SURFACE")"
+    sel="$(hex_to_rgb_csv "$SEL")"
+    fg="$(hex_to_rgb_csv "$FG")"
+    fg_bright="$(hex_to_rgb_csv "$FG_BRIGHT")"
+    muted="$(hex_to_rgb_csv "$MUTED")"
+    dim="$(hex_to_rgb_csv "$DIM")"
+    primary="$(hex_to_rgb_csv "$PRIMARY")"
+    secondary="$(hex_to_rgb_csv "$SECONDARY")"
+    ok="$(hex_to_rgb_csv "$OK")"
+    warn="$(hex_to_rgb_csv "$WARN")"
+    err="$(hex_to_rgb_csv "$ERR")"
+
+    mkdir -p "$COLOR_SCHEME_DIR"
+
+    # Prune stale Hololive-*.colors files for deleted palettes
+    local existing existing_id
+    for existing in "$COLOR_SCHEME_DIR"/Hololive-*.colors; do
+        [ -f "$existing" ] || continue
+        existing_id="$(basename "$existing" .colors)"
+        existing_id="${existing_id#Hololive-}"
+        if [ ! -f "$PALETTES_DIR/${existing_id}.env" ]; then
+            rm -f "$existing"
+        fi
+    done
+
+    cat > "$scheme_file" <<EOF
+# Auto-generated by themes/apply-theme.sh (dark mode)
+# Theme: $THEME_NAME ($THEME_SUBTITLE)
+
+[ColorEffects:Disabled]
+ChangeSelectionColor=
+Color=$dim
+ColorAmount=0
+ColorEffect=0
+ContrastAmount=0.65
+ContrastEffect=1
+Enable=
+IntensityAmount=0.1
+IntensityEffect=2
+
+[ColorEffects:Inactive]
+ChangeSelectionColor=true
+Color=$bg_dark
+ColorAmount=0.025
+ColorEffect=2
+ContrastAmount=0.1
+ContrastEffect=2
+Enable=false
+IntensityAmount=0
+IntensityEffect=0
+
+[Colors:Button]
+BackgroundAlternate=$sel
+BackgroundNormal=$surface
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Complementary]
+BackgroundAlternate=$surface
+BackgroundNormal=$bg_dark
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Header]
+BackgroundAlternate=$bg_dark
+BackgroundNormal=$surface
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg_bright
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Header][Inactive]
+BackgroundAlternate=$surface
+BackgroundNormal=$bg_dark
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$muted
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Selection]
+BackgroundAlternate=$surface
+BackgroundNormal=$sel
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$fg_bright
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg_bright
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Tooltip]
+BackgroundAlternate=$bg_dark
+BackgroundNormal=$surface
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:View]
+BackgroundAlternate=$bg
+BackgroundNormal=$bg_dark
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[Colors:Window]
+BackgroundAlternate=$surface
+BackgroundNormal=$bg
+DecorationFocus=$primary
+DecorationHover=$primary
+ForegroundActive=$primary
+ForegroundInactive=$muted
+ForegroundLink=$secondary
+ForegroundNegative=$err
+ForegroundNeutral=$warn
+ForegroundNormal=$fg
+ForegroundPositive=$ok
+ForegroundVisited=$secondary
+
+[General]
+ColorScheme=$scheme_id
+Name=Hololive ${THEME_NAME}
+shadeSortColumn=true
+
+[KDE]
+contrast=4
+frameContrast=$FRAME_CONTRAST
+
+[WM]
+activeBackground=$surface
+activeBlend=$primary
+activeForeground=$fg_bright
+inactiveBackground=$bg_dark
+inactiveBlend=$dim
+inactiveForeground=$muted
+EOF
+
+    # Keep Plasma desktop theme on 'default' so panels/popups inherit kdeglobals
+    if command -v plasma-apply-desktoptheme >/dev/null 2>&1; then
+        local cur_desktoptheme=""
+        cur_desktoptheme="$(plasma-apply-desktoptheme --list-themes 2>/dev/null | sed -n 's/^ \* \([^ ]*\).*/\1/p' | head -n 1 || true)"
+        if [ -n "$cur_desktoptheme" ] && [ "$cur_desktoptheme" != "default" ]; then
+            plasma-apply-desktoptheme default >/dev/null 2>&1 || warn "Could not switch Plasma desktop theme to 'default'."
+        fi
+    fi
+
+    # Clear any stale AccentColor override BEFORE applying the color scheme,
+    # otherwise Plasma 6 re-tints DecorationFocus/Selection with the previous
+    # theme's accent color instead of using the generated .colors values.
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kdeglobals --group General --key AccentColor --delete >/dev/null 2>&1 || true
+    fi
+
+    # Apply generated color scheme live. If re-applying the exact same scheme
+    # (e.g. after editing a .env file), briefly bounce via BreezeDark so Plasma
+    # reloads the updated values instead of treating it as a no-op.
+    if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+        local cur_scheme=""
+        if command -v kreadconfig6 >/dev/null 2>&1; then
+            cur_scheme="$(kreadconfig6 --file kdeglobals --group General --key ColorScheme 2>/dev/null || true)"
+        fi
+        if [ "$cur_scheme" = "$scheme_id" ]; then
+            plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 || true
+        fi
+        if ! plasma-apply-colorscheme "$scheme_id" >/dev/null 2>&1; then
+            warn "Could not apply KDE color scheme '$scheme_id'."
+        fi
+    else
+        warn "plasma-apply-colorscheme not found; skipped KDE color scheme."
+    fi
+
+    # Ensure tuned dark-mode Breeze outline intensity is active
+    if command -v kwriteconfig6 >/dev/null 2>&1; then
+        kwriteconfig6 --file kdeglobals --group KDE --key frameContrast "$FRAME_CONTRAST" >/dev/null 2>&1 || true
+        kwriteconfig6 --file breezerc --group Common --key OutlineEnabled true >/dev/null 2>&1 || true
+        kwriteconfig6 --file breezerc --group Common --key RoundedCorners true >/dev/null 2>&1 || true
+    fi
+
+    if command -v gdbus >/dev/null 2>&1; then
+        gdbus call --session --dest org.kde.KWin --object-path /KWin \
+            --method org.kde.KWin.reconfigure >/dev/null 2>&1 || true
+    fi
+
+    log "Applied KDE color scheme '$scheme_id' (windows, panel, GTK & outline frameContrast=$FRAME_CONTRAST)."
+}
+
+apply_launcher_theme() {
+    $DO_KDE_COLORS || return 0
+    is_kde_session || return 0
+
+    if $DRY_RUN; then
+        echo "  [dry-run] update AndromedaLauncher via PlasmaShell.evaluateScript (useCustomGlow=true, glow=$PRIMARY->$SECONDARY, avatar=$GRAD_A->$GRAD_B->$GRAD_C, indicator=$PRIMARY)"
+        return 0
+    fi
+
+    if ! command -v gdbus >/dev/null 2>&1; then
+        warn "gdbus not found; skipped AndromedaLauncher gradient sync."
+        return 0
+    fi
+
+    local js
+    read -r -d '' js <<EOF || true
+var updated = 0;
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {
+    var ws = ps[i].widgets("AndromedaLauncher");
+    for (var j = 0; j < ws.length; j++) {
+        var w = ws[j];
+        w.currentConfigGroup = ["General"];
+        w.writeConfig("useCustomGlow", true);
+        w.writeConfig("glowColor1", "$PRIMARY");
+        w.writeConfig("glowColor2", "$SECONDARY");
+        w.writeConfig("avatarGradient1", "$GRAD_A");
+        w.writeConfig("avatarGradient2", "$GRAD_B");
+        w.writeConfig("avatarGradient3", "$GRAD_C");
+        w.writeConfig("indicatorColor", "$PRIMARY");
+        w.reloadConfig();
+        updated++;
+    }
+}
+print(updated);
+EOF
+
+    local result=""
+    if result="$(gdbus call --session --dest org.kde.plasmashell \
+        --object-path /PlasmaShell \
+        --method org.kde.PlasmaShell.evaluateScript "$js" 2>/dev/null)"; then
+        if [[ "$result" =~ \([\'\"]([0-9]+) ]]; then
+            if [ "${BASH_REMATCH[1]}" -gt 0 ]; then
+                log "Synced AndromedaLauncher gradients ($PRIMARY -> $SECONDARY)."
+            else
+                warn "No AndromedaLauncher widget found on panels; skipped launcher gradient sync."
+            fi
+        fi
+    else
+        warn "Could not reach plasmashell on D-Bus; skipped AndromedaLauncher gradient sync."
+    fi
+}
+
 generate_configs() {
     if $DRY_RUN; then
         log "[dry-run] Would apply theme: $THEME_NAME ($THEME_ID) — $THEME_SUBTITLE"
@@ -296,6 +667,8 @@ generate_configs() {
         echo "  [dry-run] write $OUT_DIR/current"
         echo "  [dry-run] write $BTOP_THEME_FILE"
         echo "  [dry-run] write $YAZI_THEME_FILE"
+        apply_kde_colorscheme
+        apply_launcher_theme
         apply_kde_wallpapers
         return
     fi
@@ -714,6 +1087,8 @@ EOF
         tmux source-file "$HOME/.config/tmux/tmux.conf" >/dev/null 2>&1 || true
     fi
 
+    apply_kde_colorscheme
+    apply_launcher_theme
     apply_kde_wallpapers
     log "Applied theme: $THEME_NAME ($THEME_SUBTITLE)"
     printf "  "; swatch "$BG" "$SURFACE" "$SEL" "$PRIMARY" "$SECONDARY" "$TERTIARY"; printf "\n"

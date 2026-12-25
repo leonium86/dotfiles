@@ -66,6 +66,30 @@
       <label>Color of the glow</label>
       <default>0</default>
     </entry>
+    <entry name="useCustomGlow" type="Bool">
+      <label>Use custom hex glow and avatar gradient colors instead of presets.</label>
+      <default>false</default>
+    </entry>
+    <entry name="glowColor1" type="Color">
+      <label>Custom primary glow color.</label>
+      <default>#818cf8</default>
+    </entry>
+    <entry name="glowColor2" type="Color">
+      <label>Custom secondary glow color.</label>
+      <default>#67e8f9</default>
+    </entry>
+    <entry name="avatarGradient1" type="Color">
+      <label>Custom avatar border gradient stop 1.</label>
+      <default>#4f46e5</default>
+    </entry>
+    <entry name="avatarGradient2" type="Color">
+      <label>Custom avatar border gradient stop 2.</label>
+      <default>#818cf8</default>
+    </entry>
+    <entry name="avatarGradient3" type="Color">
+      <label>Custom avatar border gradient stop 3.</label>
+      <default>#67e8f9</default>
+    </entry>
     <entry name="compactListItems" type="Bool">
       <label>Show list items in a compact format</label>
       <default>false</default>

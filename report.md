@@ -4,6 +4,48 @@
 
 ---
 
+## 2026-12-25 (c) — Full Dark-Mode KDE Theming (Windows, Panel, GTK, Breeze Outline & `AndromedaLauncher` Option B)
+
+**Base commit:** `5a72de6` (`main`)  
+**Goal:** Automate dark-mode KDE Plasma 6 theming across windows, panel, popups, GTK 3/4 apps, Breeze window outlines, and `AndromedaLauncher` multi-stop gradients directly from `themes/palettes/*.env`, with zero per-theme KDE files checked into git and automatic discovery of future palettes.
+
+### What Changed
+- **[`themes/apply-theme.sh`](themes/apply-theme.sh):**
+  - Added `build_theme_list()` to auto-discover any extra `themes/palettes/*.env` files beyond `THEME_ORDER` (sorted alphabetically) and `validate_palette()` to verify required keys and `#RRGGBB` format before generating configs.
+  - Added `--no-kde-colors` opt-out flag (KDE color/outline/launcher sync runs **by default** on KDE sessions).
+  - Added `apply_kde_colorscheme()` (dark-mode only):
+    - Generates `~/.local/share/color-schemes/Hololive-${THEME_ID}.colors` (pruning stale `Hololive-*.colors` for deleted palettes).
+    - Uses `$SEL`/`$FG_BRIGHT` for `[Colors:Selection]` (softer dark-mode selection instead of neon `$PRIMARY` blocks), `$SURFACE`/`$BG_DARK`/`$PRIMARY` for `[Colors:Header]` & `[WM]`, and `frameContrast=0.38` in `[KDE]`.
+    - Keeps Plasma desktop theme on `default` so panels/popups inherit `kdeglobals` automatically (GTK 3/4 follows via `colorreload-gtk-module`).
+    - Clears any stale `kdeglobals [General] AccentColor` **before** calling `plasma-apply-colorscheme` (prevents Plasma 6 from re-tinting `[Colors:Selection]`/`DecorationFocus` with the previous theme's accent). Bounces via `BreezeDark` if re-applying the same scheme ID.
+    - Ensures `breezerc [Common] OutlineEnabled=true`, `RoundedCorners=true`, `kdeglobals [KDE] frameContrast=0.38`, and calls `KWin.reconfigure`.
+  - Added `apply_launcher_theme()` (**Option B**): pushes `useCustomGlow=true`, `glowColor1`/`glowColor2` (`$PRIMARY`/`$SECONDARY`), `avatarGradient1/2/3` (`$GRAD_A`/`$GRAD_B`/`$GRAD_C`), and `indicatorColor` (`$PRIMARY`) to live `AndromedaLauncher` widgets via `PlasmaShell.evaluateScript` + `reloadConfig()` (never edits `appletsrc` directly while `plasmashell` runs).
+- **[`kde/plasmoids/AndromedaLauncher/`](kde/plasmoids/AndromedaLauncher/):**
+  - Added `useCustomGlow`, `glowColor1`, `glowColor2`, `avatarGradient1`, `avatarGradient2`, `avatarGradient3` to [`contents/config/main.xml`](kde/plasmoids/AndromedaLauncher/contents/config/main.xml).
+  - Updated [`contents/ui/MainView.qml`](kde/plasmoids/AndromedaLauncher/contents/ui/MainView.qml) and [`contents/ui/UserAvatar.qml`](kde/plasmoids/AndromedaLauncher/contents/ui/UserAvatar.qml) to use custom hex entries when `useCustomGlow` is `true`, keeping existing 0/1/2 presets as fallback.
+  - Reinstalled live into `~/.local/share/plasma/plasmoids/AndromedaLauncher` and restarted `plasma-plasmashell.service` once to register the new KCfg schema keys.
+- **[`kde/setup-kde.sh`](kde/setup-kde.sh):**
+  - Guarded `do_save()` to skip snapshotting `kdeglobals` when the live `ColorScheme` starts with `Hololive-` (keeps Breeze Dark baseline clean).
+  - Called `themes/apply-theme.sh "$active_theme" --no-wallpaper` at the end of `do_install()` so fresh installs immediately apply matching KDE colors, outlines, and launcher gradients.
+- **[`themes/README.md`](themes/README.md):** Documented `--no-kde-colors`, `Hololive-<id>.colors`, Breeze outline tuning, `AndromedaLauncher` live gradient sync, and the 3-step "Add a New Palette" workflow.
+
+### Verification
+- `bash -n themes/apply-theme.sh kde/setup-kde.sh` and `main.xml` XML parse passed.
+- `themes/apply-theme.sh --dry-run pekora` previewed `.colors`, `breezerc`, `frameContrast=0.38`, and `AndromedaLauncher` gradient payloads.
+- Verified palette auto-discovery (`_zztest.env` appeared as #9 in `--list`) and validation (rejected `PRIMARY="nothex"`).
+- Tested live switch `pekora` → `fauna` (`--no-wallpaper`) with zero `plasmashell` restarts:
+  - `pekora`: `[Colors:Selection] BackgroundNormal=35,48,84`, `DecorationFocus=129,140,248`, `Window BackgroundNormal=12,16,29`.
+  - `fauna`: `[Colors:Selection] BackgroundNormal=30,63,59`, `DecorationFocus=45,212,191`, `Window BackgroundNormal=11,20,20`.
+  - `breezerc`: `OutlineEnabled=true`, `RoundedCorners=true`; `kdeglobals`: `frameContrast=0.38`.
+  - Live `AndromedaLauncher` config updated (`useCustomGlow=true`, palette hexes, `indicatorColor`).
+- Journal check: zero new errors from our edits (two pre-existing upstream `AndromedaLauncher` warnings remain: empty dialog / `MenuRepresentation.qml:175` height binding loop).
+
+### Gotcha to Remember
+- **Plasma 6 `AccentColor` override:** Never leave/write `kdeglobals [General] AccentColor` alongside a custom `.colors` scheme — Plasma 6 re-tints `[Colors:Selection]` and `DecorationFocus` with the stale `AccentColor` on every subsequent `plasma-apply-colorscheme` call. Clearing `AccentColor` *before* calling `plasma-apply-colorscheme` keeps exact palette RGBs.
+- **Breeze outline intensity on Plasma 6.8.4:** `OutlineIntensity` is gone; Breeze reads `kdeglobals [KDE] frameContrast` (0.0–1.0) plus `breezerc [Common] OutlineEnabled=true`.
+
+---
+
 ## 2026-12-25 (b) — Fix `fastfetch` & `fish` Live Theme Sync
 
 **Base commit:** `1690471` (`main`)  

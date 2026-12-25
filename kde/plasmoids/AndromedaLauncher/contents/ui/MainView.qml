@@ -42,10 +42,12 @@ Item {
   readonly property color highlightedTextColor: Kirigami.Theme.highlightedTextColor
   readonly property bool isTop: plasmoid.location == PlasmaCore.Types.TopEdge & plasmoid.configuration.launcherPosition != 2 & !plasmoid.configuration.floating
 
-  readonly property color glowColor1: plasmoid.configuration.glowColor == 0 ? "#D300DC" :
+  readonly property color glowColor1: plasmoid.configuration.useCustomGlow ? plasmoid.configuration.glowColor1 :
+                                      plasmoid.configuration.glowColor == 0 ? "#D300DC" :
                                       plasmoid.configuration.glowColor == 1 ? "#20bdff" :
                                       "#ff005d"
-  readonly property color glowColor2: plasmoid.configuration.glowColor == 0 ? "#8700FF" :
+  readonly property color glowColor2: plasmoid.configuration.useCustomGlow ? plasmoid.configuration.glowColor2 :
+                                      plasmoid.configuration.glowColor == 0 ? "#8700FF" :
                                       plasmoid.configuration.glowColor == 1 ? "#5433ff" :
                                       "#ff8b26"
 

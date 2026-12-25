@@ -6,13 +6,16 @@ import org.kde.kcmutils as KCM
 
 Item {
 
-    readonly property color borderGradientColor1: plasmoid.configuration.glowColor == 0 ? "#FEAC5E" :
+    readonly property color borderGradientColor1: plasmoid.configuration.useCustomGlow ? plasmoid.configuration.avatarGradient1 :
+                                                plasmoid.configuration.glowColor == 0 ? "#FEAC5E" :
                                                 plasmoid.configuration.glowColor == 1 ? "#a5fecb" :
                                                 "#ff005d"
-    readonly property color borderGradientColor2: plasmoid.configuration.glowColor == 0 ? "#C779D0" :
+    readonly property color borderGradientColor2: plasmoid.configuration.useCustomGlow ? plasmoid.configuration.avatarGradient2 :
+                                                plasmoid.configuration.glowColor == 0 ? "#C779D0" :
                                                 plasmoid.configuration.glowColor == 1 ? "#20bdff" :
                                                 "#ff005c"
-    readonly property color borderGradientColor3: plasmoid.configuration.glowColor == 0 ? "#4BC0C8" :
+    readonly property color borderGradientColor3: plasmoid.configuration.useCustomGlow ? plasmoid.configuration.avatarGradient3 :
+                                                plasmoid.configuration.glowColor == 0 ? "#4BC0C8" :
                                                 plasmoid.configuration.glowColor == 1 ? "#5433ff" :
                                                 "#ff8b26"
 
